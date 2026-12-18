@@ -1,0 +1,98 @@
+<div class="player @(Own ? "player-bottom" : "player-top")">
+    <div class="player-info @(Own ? "me" : "opp")">
+        <strong>@Player.Name</strong> · LP: <span data-life="@Player.Seat">@Player.Life</span>
+        @if (!Player.Online) { <span> · Disconnected</span> }
+        @if (Own)
+        {
+            <input aria-label="Life point change" type="number" @bind="delta" />
+            <button class="btn" disabled="@Busy" @onclick="() => Action.InvokeAsync(new(DuelAction.Life, Target: Player.Seat, Delta: delta))">Apply</button>
+        }
+    </div>
+
+    @if (!Own) { @Hand }
+    @foreach (var zone in Own ? OwnRows : OpponentRows)
+    {
+        var cards = zone == ZoneType.FieldMonster ? Player.Monsters : Player.Spells;
+        <div class="row">
+            @if (zone == ZoneType.FieldMonster)
+            {
+                <div class="field-magic">@FieldSlot(Player.Field, ZoneType.FieldMagic, 0)</div>
+            }
+            @for (var i = 0; i < cards.Length; i++)
+            {
+                <div class="slot @(zone == ZoneType.FieldMonster ? "monster" : "spelltrap")">
+                    @FieldSlot(cards[i], zone, i)
+                </div>
+            }
+            @if (zone == ZoneType.FieldMonster)
+            {
+                <div class="graveyard">
+                    <button class="btn" @onclick="() => OpenZone.InvokeAsync((Player.Seat, ZoneType.Graveyard))">GY (@Player.Graveyard.Length)</button>
+                </div>
+            }
+            else
+            {
+                <div class="deck">
+                    <button class="btn" @onclick="() => OpenZone.InvokeAsync((Player.Seat, ZoneType.Deck))">Deck (@Player.Deck.Length)</button>
+                    @if (Own)
+                    {
+                        <button class="btn" disabled="@Busy" @onclick="() => Action.InvokeAsync(new(DuelAction.Draw, Target: Player.Seat))">Draw 1</button>
+                        <button class="btn" disabled="@Busy" @onclick="() => Action.InvokeAsync(new(DuelAction.Shuffle, Target: Player.Seat))">Shuffle</button>
+                    }
+                </div>
+            }
+        </div>
+    }
+    @if (Own) { @Hand }
+</div>
+
+@code {
+    private static readonly ZoneType[] OwnRows = [ZoneType.FieldMonster, ZoneType.FieldSpellTrap];
+    private static readonly ZoneType[] OpponentRows = [ZoneType.FieldSpellTrap, ZoneType.FieldMonster];
+    private const string CardBack = "/img/card-back.jpg";
+    private int delta;
+
+    [Parameter, EditorRequired] public DuelPlayerView Player { get; set; } = default!;
+    [Parameter] public bool Own { get; set; }
+    [Parameter] public bool Placing { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<DuelCommand> Action { get; set; }
+    [Parameter] public EventCallback<(int Seat, ZoneType Zone)> OpenZone { get; set; }
+    [Parameter] public EventCallback<(int Seat, ZoneType Zone, Guid Reference)> OpenCard { get; set; }
+    [Parameter] public EventCallback<(int Seat, ZoneType Zone, int Slot)> Place { get; set; }
+
+    private RenderFragment Hand => @<div class="hand">
+        <h5>@(Own ? "Your Hand" : "Opponent Hand")</h5>
+        @if (!Own)
+        {
+            <button class="btn" @onclick="() => OpenZone.InvokeAsync((Player.Seat, ZoneType.Hand))">Inspect hand (@Player.Hand.Length)</button>
+        }
+        <div class="hand-cards">
+            @foreach (var card in Player.Hand)
+            {
+                <button class="card-btn" @onclick="() => OpenCard.InvokeAsync((Player.Seat, ZoneType.Hand, card.Reference))">
+                    <img class="card-img" src="@Image(card)" alt="@(card.Details?.Name ?? "Hidden card")" />
+                </button>
+            }
+        </div>
+    </div>;
+
+    private RenderFragment FieldSlot(DuelCardView? card, ZoneType zone, int slot) => @<text>
+        @if (card is not null)
+        {
+            <button class="card-btn" @onclick="() => OpenCard.InvokeAsync((Player.Seat, zone, card.Reference))">
+                <img class="slot-img @(card.Defense ? "defense" : "")" src="@(card.FaceDown ? CardBack : Image(card))" alt="@(card.Details?.Name ?? "Face-down card")" />
+            </button>
+        }
+        else if (Placing)
+        {
+            <button class="btn" disabled="@Busy" @onclick="() => Place.InvokeAsync((Player.Seat, zone, slot))">Place @(slot + 1)</button>
+        }
+        else if (zone == ZoneType.FieldMagic)
+        {
+            <span>Field</span>
+        }
+    </text>;
+
+    private static string Image(DuelCardView card) => !string.IsNullOrWhiteSpace(card.Details?.ImageUrl) ? card.Details.ImageUrl : CardBack;
+}

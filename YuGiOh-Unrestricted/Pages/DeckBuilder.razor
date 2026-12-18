@@ -15,7 +15,7 @@
 
 @if (deck is null)
 {
-    <p>Loading...</p>
+    <p>Deck unavailable.</p>
 }
 else
 {
@@ -166,7 +166,8 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        if (await Sessions.ValidateAsync((await Authentication.GetAuthenticationStateAsync()).User) is null)
+        var actor = await Sessions.ValidateAsync((await Authentication.GetAuthenticationStateAsync()).User);
+        if (actor is null)
         {
             deck = null;
             results = null;
@@ -175,7 +176,13 @@ else
             return;
         }
 
-        deck = await DecksSvc.GetDeckAsync(DeckId);
+        deck = await DecksSvc.GetDeckAsync(actor.UserId, DeckId);
+        if (deck is null)
+        {
+            results = null;
+            detailCard = null;
+            return;
+        }
 
         var uri = new Uri(Nav.Uri);
         var query = QueryHelpers.ParseQuery(uri.Query);

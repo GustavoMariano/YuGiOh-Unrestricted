@@ -1,0 +1,29 @@
+namespace YuGiOh_Unrestricted.Core.Models;
+
+public enum DuelAction
+{
+    None, SelectDeck, Ready, Draw, Shuffle, Move, Flip, Position, Reveal, View,
+    SetPermission, Approve, Decline, Cancel, EndView, Life, Coin, Dice, EndDuel
+}
+
+public enum DuelStatus { Applied, Pending, Rejected, OutOfSequence }
+public enum PermissionStatus { Pending, Approved, Declined, Canceled, Stale }
+
+public sealed record DuelCommand(
+    DuelAction Action, long Sequence = 0, int Target = 0, Guid Reference = default,
+    ZoneType Zone = default, int Slot = 0, DeckPosition DeckPosition = default,
+    bool Enabled = false, bool Defense = false, int Delta = 0, Guid[]? Selection = null);
+
+public sealed record DuelResult(DuelStatus Status, long NextSequence, string Message);
+
+public sealed record CardDetails(string Name, string Description, string ImageUrl, int? Attack, int? Defense, int? Level);
+public sealed record DuelCardView(Guid Reference, bool FaceDown, bool Defense, bool Published, CardDetails? Details);
+public sealed record DuelPlayerView(int Seat, string Name, bool Online, int Life, bool Ready, bool AllowOpponent,
+    DuelCardView[] Hand, DuelCardView[] Deck, DuelCardView[] Graveyard, DuelCardView?[] Monsters,
+    DuelCardView?[] Spells, DuelCardView? Field);
+public sealed record PermissionView(Guid Id, int RequestedBy, int Affected, DuelAction Action, string Summary, PermissionStatus Status);
+public sealed record SharedView(Guid Id, int RequestedBy, int Affected, string Summary, CardDetails[]? Cards);
+public sealed record DuelLogEntry(long Number, DateTimeOffset Time, int Seat, string Name, string Message);
+public sealed record DuelView(string Code, long Revision, long NextSequence, bool Started, bool Finished,
+    DuelPlayerView Self, DuelPlayerView? Opponent, string Coin, int? Dice,
+    PermissionView[] Requests, SharedView[] Views, DuelLogEntry[] Log);

@@ -1,5 +1,6 @@
 @page "/import-cards"
-@attribute [Authorize]
+@attribute [Authorize(Policy = "CatalogOperator")]
+@inject IAuthorizationService Authorization
 @inject AuthenticationStateProvider Authentication
 @inject SessionStore Sessions
 @using System.Text.Json
@@ -35,7 +36,7 @@
     private async Task ImportCardsAsync()
     {
         var principal = (await Authentication.GetAuthenticationStateAsync()).User;
-        if (await Sessions.ValidateAsync(principal) is null)
+        if (await Sessions.ValidateAsync(principal) is null || !(await Authorization.AuthorizeAsync(principal, "CatalogOperator")).Succeeded)
             return;
 
         status = "Starting import...";
@@ -99,7 +100,7 @@
                 additions.Add(card);
             }
 
-            if (await Sessions.ValidateAsync(principal) is null)
+            if (await Sessions.ValidateAsync(principal) is null || !(await Authorization.AuthorizeAsync(principal, "CatalogOperator")).Succeeded)
                 return;
 
             Db.Cards.AddRange(additions);

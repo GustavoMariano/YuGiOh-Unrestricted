@@ -13,7 +13,7 @@ public class ProtectedEndpointsTests
     [InlineData("/auth/logout")]
     [InlineData("/decks/create")]
     [InlineData("/lobby/create")]
-    [InlineData("/battle/TEST/ready")]
+    [InlineData("/lobby/join")]
     [InlineData("/deckbuilder/00000000-0000-0000-0000-000000000000/add")]
     public async Task AnonymousPostIsRejected(string path)
     {
@@ -73,7 +73,7 @@ public class ProtectedEndpointsTests
     }
 
     [Fact]
-    public async Task MoveDoesNotRedirectOutsideTheApplication()
+    public async Task RetiredDuelPostCannotMutateOrRedirect()
     {
         await using var host = new ApplicationTests.TestHost();
         await host.MigrateAsync(Stop);
@@ -81,7 +81,7 @@ public class ProtectedEndpointsTests
         await AuthenticationTests.SignInAsync(client, "LocalRedirectUser");
         using var response = await AuthenticationTests.SubmitAsync(client, "/battle/TEST/move", "/login",
             ("cardId", "synthetic"), ("targetUserId", Guid.NewGuid().ToString()), ("returnTo", "https://example.invalid/"));
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Gone, response.StatusCode);
         Assert.Null(response.Headers.Location);
     }
 

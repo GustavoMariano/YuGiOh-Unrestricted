@@ -64,6 +64,13 @@ public static class AuthenticationSetup
             .AddAuthenticationSchemes(GameCredential.Scheme).RequireAuthenticatedUser()
             .RequireAssertion(async context => context.Resource is HttpContext http &&
                 await http.RequestServices.GetRequiredService<SessionStore>().ValidateAsync(context.User, http.RequestAborted) is not null)));
+        services.AddAuthorization(options => options.AddPolicy("CatalogOperator", policy => policy
+            .RequireAuthenticatedUser().RequireAssertion(context =>
+            {
+                var userId = SessionIdentity.UserIdFrom(context.User);
+                return userId != Guid.Empty && builder.Configuration.GetSection("Catalog:OperatorIds").GetChildren()
+                    .Any(entry => Guid.TryParse(entry.Value, out var id) && id == userId);
+            })));
         services.AddAntiforgery(options => options.Cookie.SecurePolicy =
             development ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always);
         services.Configure<FormOptions>(options =>

@@ -1,0 +1,27 @@
+@inject IJSRuntime JS
+
+<section class="duel-panel" aria-labelledby="duel-log-title">
+    <h4 id="duel-log-title">Duel log</h4>
+    <ol class="duel-log" @ref="scrollArea" tabindex="0" aria-label="Public duel log">
+        @foreach (var entry in Entries)
+        {
+            <li @key="entry.Number">
+                <time datetime="@entry.Time.ToString("O")">@entry.Time.ToString("HH:mm:ss") UTC</time>
+                <strong class="player-info @(entry.Seat == Self ? "me" : "opp")">@entry.Name</strong>
+                @entry.Message
+            </li>
+        }
+    </ol>
+</section>
+
+@code {
+    private ElementReference scrollArea;
+    [Parameter] public DuelLogEntry[] Entries { get; set; } = [];
+    [Parameter] public int Self { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try { await JS.InvokeVoidAsync("followDuelLog", scrollArea); }
+        catch (JSDisconnectedException) { }
+    }
+}

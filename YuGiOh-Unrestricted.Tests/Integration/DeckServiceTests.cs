@@ -22,15 +22,15 @@ public class DeckServiceTests
         var deck = await service.CreateDeckAsync(owner.Id, "Zulu");
         await service.CreateDeckAsync(owner.Id, "Alpha");
         await service.CreateDeckAsync(other.Id, "Other deck");
-        await service.RenameDeckAsync(deck.Id, "Beta");
+        await service.RenameDeckAsync(owner.Id, deck.Id, "Beta");
 
         await using var verification = database.CreateContext();
         var reader = new DeckService(verification);
         Assert.Collection(await reader.GetUserDecksAsync(owner.Id),
             item => Assert.Equal("Alpha", item.Name),
             item => Assert.Equal("Beta", item.Name));
-        Assert.Equal(owner.Id, (await reader.GetDeckAsync(deck.Id))?.UserId);
-        Assert.Null(await reader.GetDeckAsync(Guid.NewGuid()));
+        Assert.Equal(owner.Id, (await reader.GetDeckAsync(owner.Id, deck.Id))?.UserId);
+        Assert.Null(await reader.GetDeckAsync(owner.Id, Guid.NewGuid()));
     }
 
     [Fact]
@@ -64,20 +64,20 @@ public class DeckServiceTests
         var service = new DeckService(db);
 
         for (var i = 1; i <= 3; i++)
-            Assert.True(await service.AddCopyAsync(deck.Id, card.Id));
-        Assert.False(await service.AddCopyAsync(deck.Id, card.Id));
+            Assert.True(await service.AddCopyAsync(deck.UserId, deck.Id, card.Id));
+        Assert.False(await service.AddCopyAsync(deck.UserId, deck.Id, card.Id));
         db.ChangeTracker.Clear();
-        var savedDeck = await service.GetDeckAsync(deck.Id);
+        var savedDeck = await service.GetDeckAsync(deck.UserId, deck.Id);
         Assert.NotNull(savedDeck);
         var fullEntry = Assert.Single(savedDeck.Cards);
         Assert.Equal(card.Name, fullEntry.Card.Name);
         Assert.Equal(3, fullEntry.Count);
 
-        await service.RemoveCopyAsync(deck.Id, Guid.NewGuid());
-        await service.RemoveCopyAsync(deck.Id, card.Id);
+        await service.RemoveCopyAsync(deck.UserId, deck.Id, Guid.NewGuid());
+        await service.RemoveCopyAsync(deck.UserId, deck.Id, card.Id);
         Assert.Equal(2, (await db.DeckCards.SingleAsync(TestContext.Current.CancellationToken)).Count);
-        await service.RemoveCopyAsync(deck.Id, card.Id);
-        await service.RemoveCopyAsync(deck.Id, card.Id);
+        await service.RemoveCopyAsync(deck.UserId, deck.Id, card.Id);
+        await service.RemoveCopyAsync(deck.UserId, deck.Id, card.Id);
         Assert.Empty(await db.DeckCards.ToListAsync(TestContext.Current.CancellationToken));
     }
 
@@ -96,8 +96,8 @@ public class DeckServiceTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var service = new DeckService(db);
 
-        Assert.True(await service.AddCopyAsync(deck.Id, fiftieth.Id));
-        Assert.False(await service.AddCopyAsync(deck.Id, excess.Id));
+        Assert.True(await service.AddCopyAsync(deck.UserId, deck.Id, fiftieth.Id));
+        Assert.False(await service.AddCopyAsync(deck.UserId, deck.Id, excess.Id));
         Assert.Equal(50, await db.DeckCards.SumAsync(entry => entry.Count, TestContext.Current.CancellationToken));
     }
 
@@ -110,8 +110,8 @@ public class DeckServiceTests
         var service = new DeckService(db);
         var missing = Guid.NewGuid();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RenameDeckAsync(missing, "Missing"));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.AddCopyAsync(missing, Guid.NewGuid()));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RemoveCopyAsync(missing, Guid.NewGuid()));
+        await Assert.ThrowsAsync<DeckUnavailableException>(() => service.RenameDeckAsync(Guid.NewGuid(), missing, "Missing"));
+        await Assert.ThrowsAsync<DeckUnavailableException>(() => service.AddCopyAsync(Guid.NewGuid(), missing, Guid.NewGuid()));
+        await Assert.ThrowsAsync<DeckUnavailableException>(() => service.RemoveCopyAsync(Guid.NewGuid(), missing, Guid.NewGuid()));
     }
 }

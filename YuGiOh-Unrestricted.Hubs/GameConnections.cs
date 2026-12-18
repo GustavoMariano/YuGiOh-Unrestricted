@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.AspNetCore.SignalR;
 using YuGiOh_Unrestricted.Core.Models;
 using YuGiOh_Unrestricted.Infrastructure.Security;
@@ -7,31 +6,25 @@ namespace YuGiOh_Unrestricted.Hubs;
 
 public sealed class GameConnections(IHubContext<GameHub> hub, SessionStore sessions)
 {
-    private readonly ConcurrentDictionary<string, (string Code, HubCallerContext Connection)> _subscriptions = new();
+    public Task<SessionIdentity?> ValidateAsync(HubCallerContext connection) =>
+        connection.ConnectionAborted.IsCancellationRequested
+            ? Task.FromResult<SessionIdentity?>(null)
+            : sessions.ValidateAsync(connection.User);
 
-    public void Subscribe(string code, HubCallerContext connection) =>
-        _subscriptions[connection.ConnectionId] = (code, connection);
-
-    public void Remove(string connectionId) => _subscriptions.TryRemove(connectionId, out _);
-
-    public async Task BroadcastAsync(string code, RuntimeMatch? snapshot)
+    // The transport accepts only a single recipient view, never the room's internal state.
+    public async Task<bool> SendAsync(HubCallerContext connection, DuelView view)
     {
-        // Groups themselves do not revalidate authentication when sending a message.
-        foreach (var (id, subscription) in _subscriptions)
+        if (await ValidateAsync(connection) is null) return false;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(connection.ConnectionAborted);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        try
         {
-            var connection = subscription.Connection;
-            if (subscription.Code != code || connection.ConnectionAborted.IsCancellationRequested)
-                continue;
-
-            if (await sessions.ValidateAsync(connection.User) is null)
-            {
-                Remove(id);
-                connection.Abort();
-                continue;
-            }
-
-            if (_subscriptions.TryGetValue(id, out var current) && current == subscription)
-                await hub.Clients.Client(id).SendAsync("UpdateMatch", snapshot);
+            await hub.Clients.Client(connection.ConnectionId).SendAsync("UpdateMatch", view, timeout.Token);
+            return true;
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            return false;
         }
     }
 }

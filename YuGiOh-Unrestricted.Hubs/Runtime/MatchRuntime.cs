@@ -1,363 +1,140 @@
-﻿using Microsoft.AspNetCore.SignalR;
-using Microsoft.EntityFrameworkCore;
+using System.Collections.Concurrent;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
-using System.Text.Json;
 using YuGiOh_Unrestricted.Core.Models;
-using YuGiOh_Unrestricted.Infrastructure.Data;
+using YuGiOh_Unrestricted.Infrastructure.Security;
+using YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
 
 namespace YuGiOh_Unrestricted.Hubs.Runtime;
 
 public interface IMatchRuntime
 {
-    Task AttachConnectionAsync(string code, Guid userId, string name, string connectionId);
-    Task SelectDeckAsync(string code, Guid userId, Guid deckId);
-    Task SetReadyAsync(string code, Guid userId);
-    Task DrawOneAsync(string code, Guid userId);
-    Task RevealAsync(string code, string cardId, bool reveal);
-    Task SetFaceDownAsync(string code, string cardId, bool faceDown);
-    Task SetDefenseAsync(string code, string cardId, bool defense);
-    Task MoveCardAsync(string code, string cardId, Guid targetUserId, ZoneType zone, int targetIndex, DeckPosition deckPos);
-    Task ShuffleDeckAsync(string code, Guid userId);
-    Task AdjustLifeAsync(string code, Guid targetUserId, int delta);
-    Task TossCoinSharedAsync(string code);
-    Task RollDiceSharedAsync(string code);
-    RuntimeMatch GetOrCreate(string code);
+    Task AttachAsync(MatchRoster room, Guid userId, HubCallerContext connection);
+    Task<DuelView> SyncAsync(MatchRoster room, Guid userId, HubCallerContext connection);
+    Task<DuelResult> ExecuteAsync(MatchRoster room, Guid userId, HubCallerContext connection, DuelCommand command);
+    Task DetachAsync(Guid roomId, string connectionId);
 }
 
-public class MatchRuntime : IMatchRuntime
+public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory scopes, TimeProvider clock) : IMatchRuntime
 {
-    private readonly object _lock = new();
-    private readonly Dictionary<string, RuntimeMatch> _matches = new();
-    private readonly GameConnections _connections;
-    private readonly IServiceScopeFactory _scopes;
+    private readonly ConcurrentDictionary<Guid, DuelState> _matches = new();
 
-    public MatchRuntime(GameConnections connections, IServiceScopeFactory scopes)
+    public async Task AttachAsync(MatchRoster room, Guid userId, HubCallerContext connection)
     {
-        _connections = connections;
-        _scopes = scopes;
-    }
-
-    public RuntimeMatch GetOrCreate(string code)
-    {
-        lock (_lock)
+        var duel = _matches.GetOrAdd(room.Id, _ => new DuelState(room.Code, clock));
+        await duel.Gate.WaitAsync(connection.ConnectionAborted);
+        try
         {
-            if (!_matches.TryGetValue(code, out var m))
+            var seat = await ValidateAsync(duel, room, userId, connection);
+            if (seat.Connection is { } prior && prior.ConnectionId != connection.ConnectionId)
             {
-                m = new RuntimeMatch { BattleCode = code };
-                _matches[code] = m;
+                duel.Disconnected(seat);
+                prior.Abort();
             }
-            return m;
+            seat.Connection = connection;
+            duel.Changed();
+            await PublishAsync(duel);
         }
+        finally { duel.Gate.Release(); }
     }
 
-    public Task AttachConnectionAsync(string code, Guid userId, string name, string connectionId)
+    public async Task<DuelView> SyncAsync(MatchRoster room, Guid userId, HubCallerContext connection)
     {
-        lock (_lock)
+        var duel = GetJoined(room.Id);
+        await duel.Gate.WaitAsync(connection.ConnectionAborted);
+        try
         {
-            var m = GetOrCreate(code);
-            var p = m.GetByUser(userId);
-            if (p == null)
-            {
-                p = new RuntimePlayer { UserId = userId, Name = name, ConnectionId = connectionId };
-                m.Players.Add(p);
-            }
-            else
-            {
-                p.ConnectionId = connectionId;
-                p.Name = name;
-            }
+            var seat = await ValidateAsync(duel, room, userId, connection);
+            RequireBinding(seat, connection);
+            var revision = duel.Revision;
+            await DropInvalidAsync(duel);
+            if (duel.Revision != revision) await PublishAsync(duel);
+            RequireBinding(seat, connection);
+            return duel.Project(seat);
         }
-        return Broadcast(code);
+        finally { duel.Gate.Release(); }
     }
 
-    public async Task SelectDeckAsync(string code, Guid userId, Guid deckId)
+    public async Task<DuelResult> ExecuteAsync(MatchRoster room, Guid userId, HubCallerContext connection, DuelCommand command)
     {
-        using var scope = _scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-
-        var deck = await db.Decks
-            .Include(d => d.Cards)
-            .ThenInclude(dc => dc.Card)
-            .FirstOrDefaultAsync(d => d.Id == deckId);
-
-        if (deck == null) return;
-
-        lock (_lock)
+        var duel = GetJoined(room.Id);
+        await duel.Gate.WaitAsync(connection.ConnectionAborted);
+        try
         {
-            if (!_matches.TryGetValue(code, out var m)) return;
-            var me = m.GetByUser(userId);
-            if (me == null) return;
-
-            me.IsReady = false;
-            me.Deck.Clear();
-
-            foreach (var dc in deck.Cards)
+            var seat = await ValidateAsync(duel, room, userId, connection);
+            RequireBinding(seat, connection);
+            Deck? deck = null;
+            if (command.Action == DuelAction.SelectDeck && command.Sequence == seat.NextSequence)
             {
-                for (int i = 0; i < dc.Count; i++)
+                await using var scope = scopes.CreateAsyncScope();
+                deck = await scope.ServiceProvider.GetRequiredService<IDeckService>().GetDeckAsync(userId, command.Reference);
+            }
+
+            // Revalidate both seats before any command, including the requester's session on approval.
+            var revision = duel.Revision;
+            await DropInvalidAsync(duel);
+            RequireBinding(seat, connection);
+            var result = duel.Execute(seat, command, deck);
+            if (duel.Revision != revision) await PublishAsync(duel);
+            return result;
+        }
+        finally { duel.Gate.Release(); }
+    }
+
+    public async Task DetachAsync(Guid roomId, string connectionId)
+    {
+        if (!_matches.TryGetValue(roomId, out var duel)) return;
+        await duel.Gate.WaitAsync();
+        try
+        {
+            var seat = duel.Seats.Find(s => s.Connection?.ConnectionId == connectionId);
+            if (seat is null) return;
+            duel.Disconnected(seat);
+            await PublishAsync(duel);
+        }
+        finally { duel.Gate.Release(); }
+    }
+
+    private DuelState GetJoined(Guid roomId) => _matches.TryGetValue(roomId, out var duel) ? duel
+        : throw new HubException("Join an authorized battle first.");
+
+    private async Task<DuelSeat> ValidateAsync(DuelState duel, MatchRoster room, Guid userId, HubCallerContext connection)
+    {
+        if ((await delivery.ValidateAsync(connection))?.UserId != userId || !duel.UpdateRoster(room))
+            throw new HubException("Battle is unavailable to this account.");
+        return duel.Seats.Find(seat => seat.UserId == userId) ?? throw new HubException("Battle is unavailable to this account.");
+    }
+
+    private static void RequireBinding(DuelSeat seat, HubCallerContext connection)
+    {
+        if (seat.Connection?.ConnectionId != connection.ConnectionId || connection.ConnectionAborted.IsCancellationRequested)
+            throw new HubException("This connection has no active seat.");
+    }
+
+    private async Task DropInvalidAsync(DuelState duel)
+    {
+        foreach (var seat in duel.Seats)
+            if (seat.Connection is { } connection && await delivery.ValidateAsync(connection) is null)
+            {
+                duel.Disconnected(seat);
+                connection.Abort();
+            }
+    }
+
+    private async Task PublishAsync(DuelState duel)
+    {
+        await DropInvalidAsync(duel);
+        long revision;
+        do
+        {
+            revision = duel.Revision;
+            foreach (var seat in duel.Seats)
+                if (seat.Connection is { } connection && !await delivery.SendAsync(connection, duel.Project(seat)))
                 {
-                    me.Deck.Add(new RuntimeCard
-                    {
-                        LibraryCardId = dc.CardId,
-                        Name = dc.Card.Name,
-                        Type = dc.Card.Type,
-                        Attack = dc.Card.Attack,
-                        Defense = dc.Card.Defense,
-                        Level = dc.Card.Level,
-                        Description = dc.Card.Description,
-                        ImageUrl = dc.Card.ImageUrl,
-                        IsFaceDown = true
-                    });
+                    duel.Disconnected(seat);
+                    connection.Abort();
                 }
-            }
         }
-
-        await Broadcast(code);
-    }
-
-    public Task SetReadyAsync(string code, Guid userId)
-    {
-        lock (_lock)
-        {
-            if (!_matches.TryGetValue(code, out var match)) return Task.CompletedTask;
-            var me = match.GetByUser(userId);
-            if (me == null) return Task.CompletedTask;
-            if (me.Deck.Count < 1) return Task.CompletedTask;
-
-            me.IsReady = true;
-
-            if (match.Players.Count == 2 && match.Players.All(p => p.IsReady))
-            {
-                var rnd = new Random();
-                foreach (var p in match.Players)
-                    p.Deck = p.Deck.OrderBy(_ => rnd.Next()).ToList();
-
-                match.Started = true;
-                match.Turn = 1;
-            }
-        }
-
-        return Broadcast(code);
-    }
-
-    public Task DrawOneAsync(string code, Guid userId)
-    {
-        lock (_lock)
-        {
-            if (!_matches.TryGetValue(code, out var m)) return Task.CompletedTask;
-            if (!m.Started) return Task.CompletedTask;
-
-            var me = m.GetByUser(userId);
-            if (me == null || me.Deck.Count == 0) return Task.CompletedTask;
-
-            var c = me.Deck[0];
-            me.Deck.RemoveAt(0);
-            me.Hand.Add(c);
-        }
-
-        return Broadcast(code);
-    }
-
-    public Task RevealAsync(string code, string cardId, bool reveal)
-        => WithCard(code, cardId, c => c.IsRevealed = reveal);
-
-    public Task SetFaceDownAsync(string code, string cardId, bool faceDown)
-        => WithCard(code, cardId, c => c.IsFaceDown = faceDown);
-
-    public Task SetDefenseAsync(string code, string cardId, bool defense)
-        => WithCard(code, cardId, c => c.IsDefense = defense);
-
-    public Task MoveCardAsync(string code, string cardId, Guid targetUserId, ZoneType zone, int targetIndex, DeckPosition deckPos)
-    {
-        lock (_lock)
-        {
-            if (!_matches.TryGetValue(code, out var m)) return Task.CompletedTask;
-            var owner = m.GetByUser(targetUserId) ?? m.Players.FirstOrDefault();
-            if (owner == null) return Task.CompletedTask;
-
-            var card = RemoveFromWherever(m, cardId);
-            if (card == null) return Task.CompletedTask;
-
-            AddTo(owner, zone, card, targetIndex, deckPos);
-        }
-        return Broadcast(code);
-    }
-
-    public Task ShuffleDeckAsync(string code, Guid userId)
-    {
-        lock (_lock)
-        {
-            if (!_matches.TryGetValue(code, out var m)) return Task.CompletedTask;
-            var owner = m.GetByUser(userId);
-            if (owner == null) return Task.CompletedTask;
-            var rnd = new Random();
-            owner.Deck = owner.Deck.OrderBy(_ => rnd.Next()).ToList();
-        }
-        return Broadcast(code);
-    }
-
-    public Task AdjustLifeAsync(string code, Guid targetUserId, int delta)
-    {
-        lock (_lock)
-        {
-            if (!_matches.TryGetValue(code, out var m)) return Task.CompletedTask;
-            var p = m.GetByUser(targetUserId);
-            if (p == null) return Task.CompletedTask;
-            p.LifePoints += delta;
-        }
-        return Broadcast(code);
-    }
-
-    public async Task TossCoinSharedAsync(string code)
-    {
-        RuntimeMatch? match;
-        lock (_lock)
-        {
-            if (!_matches.TryGetValue(code, out match)) return;
-            match.IsCoinRolling = true;
-            match.SharedCoin = "";
-        }
-
-        await Broadcast(code);
-
-        await Task.Delay(800);
-
-        var result = new Random().Next(2) == 0 ? "Heads" : "Tails";
-
-        lock (_lock)
-        {
-            if (_matches.TryGetValue(code, out match))
-            {
-                match.IsCoinRolling = false;
-                match.SharedCoin = result;
-            }
-        }
-
-        await Broadcast(code);
-    }
-
-    public async Task RollDiceSharedAsync(string code)
-    {
-        RuntimeMatch? match;
-        lock (_lock)
-        {
-            if (!_matches.TryGetValue(code, out match)) return;
-            match.IsDiceRolling = true;
-            match.SharedDice = "";
-        }
-
-        await Broadcast(code);
-
-        await Task.Delay(800);
-
-        var result = new Random().Next(1, 7).ToString();
-
-        lock (_lock)
-        {
-            if (_matches.TryGetValue(code, out match))
-            {
-                match.IsDiceRolling = false;
-                match.SharedDice = result;
-            }
-        }
-
-        await Broadcast(code);
-    }
-
-    private Task WithCard(string code, string cardId, Action<RuntimeCard> act)
-    {
-        lock (_lock)
-        {
-            if (!_matches.TryGetValue(code, out var m)) return Task.CompletedTask;
-            var card = FindCard(m, cardId);
-            if (card == null) return Task.CompletedTask;
-            act(card);
-        }
-        return Broadcast(code);
-    }
-
-    private RuntimeCard? FindCard(RuntimeMatch m, string cardId)
-    {
-        foreach (var p in m.Players)
-        {
-            var h = p.Hand.FirstOrDefault(c => c.Id == cardId);
-            if (h != null) return h;
-
-            var d = p.Deck.FirstOrDefault(c => c.Id == cardId);
-            if (d != null) return d;
-
-            var g = p.Graveyard.FirstOrDefault(c => c.Id == cardId);
-            if (g != null) return g;
-
-            foreach (var c in p.FieldMonsters) if (c?.Id == cardId) return c;
-            foreach (var c in p.FieldSpellTraps) if (c?.Id == cardId) return c;
-            if (p.FieldMagic?.Id == cardId) return p.FieldMagic;
-        }
-        return null;
-    }
-
-    private RuntimeCard? RemoveFromWherever(RuntimeMatch m, string cardId)
-    {
-        foreach (var p in m.Players)
-        {
-            var hi = p.Hand.FindIndex(c => c.Id == cardId);
-            if (hi >= 0) { var c = p.Hand[hi]; p.Hand.RemoveAt(hi); return c; }
-
-            var di = p.Deck.FindIndex(c => c.Id == cardId);
-            if (di >= 0) { var c = p.Deck[di]; p.Deck.RemoveAt(di); return c; }
-
-            var gi = p.Graveyard.FindIndex(c => c.Id == cardId);
-            if (gi >= 0) { var c = p.Graveyard[gi]; p.Graveyard.RemoveAt(gi); return c; }
-
-            for (int i = 0; i < p.FieldMonsters.Count; i++)
-                if (p.FieldMonsters[i]?.Id == cardId) { var c = p.FieldMonsters[i]; p.FieldMonsters[i] = null; return c; }
-
-            for (int i = 0; i < p.FieldSpellTraps.Count; i++)
-                if (p.FieldSpellTraps[i]?.Id == cardId) { var c = p.FieldSpellTraps[i]; p.FieldSpellTraps[i] = null; return c; }
-
-            if (p.FieldMagic?.Id == cardId) { var c = p.FieldMagic; p.FieldMagic = null; return c; }
-        }
-        return null;
-    }
-
-    private void AddTo(RuntimePlayer owner, ZoneType zone, RuntimeCard card, int idx, DeckPosition deckPos)
-    {
-        switch (zone)
-        {
-            case ZoneType.Hand:
-                owner.Hand.Add(card);
-                break;
-            case ZoneType.Deck:
-                if (deckPos == DeckPosition.Top) owner.Deck.Insert(0, card);
-                else if (deckPos == DeckPosition.Bottom) owner.Deck.Add(card);
-                else owner.Deck.Insert(owner.Deck.Count / 2, card);
-                break;
-            case ZoneType.Graveyard:
-                owner.Graveyard.Add(card);
-                break;
-            case ZoneType.FieldMonster:
-                idx = Math.Clamp(idx, 0, 4);
-                owner.FieldMonsters[idx] = card;
-                break;
-            case ZoneType.FieldSpellTrap:
-                idx = Math.Clamp(idx, 0, 4);
-                owner.FieldSpellTraps[idx] = card;
-                break;
-            case ZoneType.FieldMagic:
-                owner.FieldMagic = card;
-                break;
-        }
-    }
-
-    private Task Broadcast(string code)
-    {
-        RuntimeMatch? snapshot;
-        lock (_lock)
-        {
-            if (!_matches.TryGetValue(code, out var m))
-                return Task.CompletedTask;
-
-            snapshot = JsonSerializer.Deserialize<RuntimeMatch>(JsonSerializer.Serialize(m));
-        }
-        return _connections.BroadcastAsync(code, snapshot);
+        while (duel.Revision != revision);
     }
 }

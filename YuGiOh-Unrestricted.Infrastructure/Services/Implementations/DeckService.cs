@@ -32,24 +32,25 @@ public class DeckService : IDeckService
         return d;
     }
 
-    public async Task<Deck?> GetDeckAsync(Guid deckId)
+    public async Task<Deck?> GetDeckAsync(Guid userId, Guid deckId)
     {
         return await _db.Decks
             .Include(d => d.Cards).ThenInclude(dc => dc.Card)
-            .FirstOrDefaultAsync(d => d.Id == deckId);
+            .FirstOrDefaultAsync(d => d.Id == deckId && d.UserId == userId);
     }
 
-    public async Task RenameDeckAsync(Guid deckId, string newName)
+    public async Task RenameDeckAsync(Guid userId, Guid deckId, string newName)
     {
-        var d = await _db.Decks.FirstAsync(x => x.Id == deckId);
+        var d = await _db.Decks.FirstOrDefaultAsync(x => x.Id == deckId && x.UserId == userId)
+            ?? throw new DeckUnavailableException();
         d.Name = newName;
         await _db.SaveChangesAsync();
     }
 
-    public async Task<bool> AddCopyAsync(Guid deckId, Guid cardId)
+    public async Task<bool> AddCopyAsync(Guid userId, Guid deckId, Guid cardId)
     {
-        var d = await GetDeckAsync(deckId) ?? throw new InvalidOperationException("Deck not found.");
-        if (!DeckRules.CanAddCard(d, cardId)) return false;
+        var d = await GetDeckAsync(userId, deckId) ?? throw new DeckUnavailableException();
+        if (!DeckRules.CanAddCard(d, cardId) || !await _db.Cards.AnyAsync(c => c.Id == cardId)) return false;
 
         var dc = d.Cards.FirstOrDefault(x => x.CardId == cardId);
         if (dc == null)
@@ -67,9 +68,9 @@ public class DeckService : IDeckService
         return true;
     }
 
-    public async Task RemoveCopyAsync(Guid deckId, Guid cardId)
+    public async Task RemoveCopyAsync(Guid userId, Guid deckId, Guid cardId)
     {
-        var d = await GetDeckAsync(deckId) ?? throw new InvalidOperationException("Deck not found.");
+        var d = await GetDeckAsync(userId, deckId) ?? throw new DeckUnavailableException();
 
         var dc = d.Cards.FirstOrDefault(x => x.CardId == cardId);
         if (dc == null) return;
@@ -83,3 +84,5 @@ public class DeckService : IDeckService
         await _db.SaveChangesAsync();
     }
 }
+
+public sealed class DeckUnavailableException() : InvalidOperationException("Deck not found.");

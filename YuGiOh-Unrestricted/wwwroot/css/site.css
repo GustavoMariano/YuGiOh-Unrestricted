@@ -284,3 +284,21 @@ body {
     transform: rotate(90deg);
     transform-origin: center;
 }
+
+.duel-panel {
+    width: 95%;
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid #555;
+    border-radius: 6px;
+    margin: 8px auto;
+}
+
+.duel-log {
+    max-height: 16rem;
+    overflow-y: auto;
+}
+
+.duel-panel .btn {
+    margin: 3px;
+}

@@ -1,784 +1,317 @@
-@page "/battle/{Code?}"
 @page "/battle"
+@page "/battle/{Code}"
 @attribute [Authorize]
-@using System
-@using System.Collections.Generic
-@using System.Linq
-@using Microsoft.AspNetCore.SignalR.Client
-@using YuGiOh_Unrestricted.Core.Models
-@inject NavigationManager Nav
 @implements IAsyncDisposable
 @inject AuthenticationStateProvider Authentication
 @inject GameCredential Credentials
+@inject SessionStore Sessions
+@inject MatchSeats Seats
 @inject IDeckService DecksSvc
 
 <h3>Battle: @Code</h3>
-
-<iframe name="silent" style="display:none;"></iframe>
-
-@if (isPlacing && match is not null && selectedForPlace is not null)
+@if (!string.IsNullOrEmpty(feedback)) { <p role="status">@feedback</p> }
+@if (view is null)
 {
-    <div class="placing-bar">
-        <div>Placing: <strong>@selectedForPlace.Name</strong></div>
-        <div>Face: @(placeFaceDown ? "Down" : "Up") • Position: @(placeDefense ? "Defense" : "Attack")</div>
-        <form method="get" action="@($"/battle/{Code}")">
-            <button type="submit" class="btn">Cancel</button>
-        </form>
-    </div>
-}
-
-@if (match is null)
-{
-    <div class="join-container">
-        <p>@(connectionUnavailable ? "Unable to connect to the game server." : "Waiting for server...")</p>
-    </div>
-}
-
-@if (match is not null && !match.Started)
-{
-    var self = match.GetByConn(connectionId ?? "");
-    var canReady = self is { IsReady: false, Deck.Count: > 0 };
-
-    <hr />
-    <h4>Select your deck</h4>
-
-    @if (deckOptions is null)
+    @if (string.IsNullOrEmpty(feedback))
     {
-        <p>Loading decks...</p>
+        <p>@(string.IsNullOrEmpty(Code ?? QueryCode) ? "Join a battle from the lobby." : "Waiting for the battle connection…")</p>
     }
-    else if (deckOptions.Count == 0)
+}
+else if (!view.Started)
+{
+    <h4>Select your deck</h4>
+    @if (decks.Count == 0) { <p>No decks found. <a href="/decks">Go to Decks</a></p> }
+    @foreach (var deck in decks)
     {
-        <p>No decks found. <a href="/decks">Go to Decks</a></p>
+        var total = deck.Cards.Sum(entry => entry.Count);
+        <button class="btn" disabled="@(busy || total == 0)" @onclick="() => Send(new(DuelAction.SelectDeck, Reference: deck.Id))">@deck.Name (@total)</button>
+    }
+    <button class="btn" disabled="@(busy || view.Self.Ready || view.Self.Deck.Length == 0)" @onclick="() => Send(new(DuelAction.Ready))">@(view.Self.Ready ? "Waiting..." : "Ready")</button>
+    <p>You: @(view.Self.Ready ? "Ready" : "Not ready") · Opponent: @(view.Opponent?.Ready == true ? "Ready" : "Not ready")</p>
+}
+else
+{
+    @if (view.Finished)
+    {
+        <p>The duel has ended.</p>
     }
     else
     {
-        <div class="deck-choices">
-            @foreach (var d in deckOptions)
+        <label class="duel-panel" style="display:block">
+            <input type="checkbox" checked="@view.Self.AllowOpponent" disabled="@busy" @onchange="TogglePermission" />
+            Allow all opponent actions without requesting authorization
+        </label>
+        @if (view.Requests.Length > 0 || view.Views.Length > 0)
+        {
+            <section class="duel-panel" aria-label="Permissions">
+                <h4>Permissions</h4>
+                @foreach (var request in view.Requests)
+                {
+                    <div @key="request.Id" class="permission-request">
+                        <span>@SeatName(request.RequestedBy) requested to @request.Summary. @request.Status</span>
+                        @if (request.Status == PermissionStatus.Pending && request.Affected == view.Self.Seat)
+                        {
+                            <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Approve, Reference: request.Id))">Approve</button>
+                            <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Decline, Reference: request.Id))">Decline</button>
+                        }
+                        else if (request.Status == PermissionStatus.Pending && request.RequestedBy == view.Self.Seat)
+                        {
+                            <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Cancel, Reference: request.Id))">Cancel request</button>
+                        }
+                    </div>
+                }
+                @foreach (var shared in view.Views)
+                {
+                    <div @key="shared.Id" class="shared-card-view">
+                        <p>@SeatName(shared.RequestedBy) can @shared.Summary.</p>
+                        @if (shared.Cards is { } visible)
+                        {
+                            <ul>
+                                @foreach (var card in visible)
+                                {
+                                    <li><strong>@card.Name</strong> @card.Description</li>
+                                }
+                            </ul>
+                        }
+                        <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.EndView, Reference: shared.Id))">End view</button>
+                    </div>
+                }
+            </section>
+        }
+        @if (openZone is { } area && Player(area.Seat) is { } zonePlayer)
+        {
+            var cards = Cards(zonePlayer, area.Zone);
+            var hiddenZone = area.Seat != view.Self.Seat && area.Zone is ZoneType.Hand or ZoneType.Deck;
+            <section class="duel-panel" aria-label="Zone cards">
+                <h4>@zonePlayer.Name · @area.Zone</h4>
+                @foreach (var card in cards)
+                {
+                    <div @key="card.Reference">
+                        @if (hiddenZone && card.Details is null)
+                        {
+                            <label><input type="checkbox" checked="@chosen.Contains(card.Reference)" @onchange="e => SelectReference(card.Reference, e)" /> Select hidden card</label>
+                        }
+                        <button class="btn" @onclick="() => ShowCard((area.Seat, area.Zone, card.Reference))">@(card.Details?.Name ?? "Hidden card")</button>
+                    </div>
+                }
+                @if (hiddenZone)
+                {
+                    <button class="btn" disabled="@(busy || chosen.Count == 0)" @onclick="() => ViewZone(area, chosen.ToArray())">View selected</button>
+                    <button class="btn" disabled="@(busy || cards.Length == 0)" @onclick="() => ViewZone(area, null)">View all</button>
+                }
+                @if (hiddenZone && area.Zone == ZoneType.Deck)
+                {
+                    <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Draw, Target: area.Seat))">Draw for opponent</button>
+                    <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Shuffle, Target: area.Seat))">Shuffle opponent deck</button>
+                }
+                <button class="btn" @onclick="CloseZone">Close zone</button>
+            </section>
+        }
+        @if (selected is { } selection && SelectedCard is { } current)
+        {
+            <section class="duel-panel" aria-label="Card details">
+                @if (current.Details is { } card)
+                {
+                    <h4>@card.Name</h4>
+                    @if (!string.IsNullOrWhiteSpace(card.ImageUrl)) { <img class="card-img" src="@card.ImageUrl" alt="@card.Name" /> }
+                    <p>@card.Description</p>
+                    <p>ATK: @card.Attack · DEF: @card.Defense · Level: @card.Level</p>
+                }
+                else
+                {
+                    <h4>Hidden card</h4>
+                    <button class="btn" disabled="@busy" @onclick="() => ViewZone((selection.Seat, selection.Zone), [current.Reference])">View this card</button>
+                }
+                <label><input type="checkbox" @bind="faceDown" /> Place face down</label>
+                <label><input type="checkbox" @bind="defense" /> Place in defense</label>
+                <button class="btn" @onclick="() => placing = true">Confirm &amp; choose slot</button>
+                <button class="btn" disabled="@busy" @onclick="() => Move(view.Self.Seat, ZoneType.Graveyard)">Send to Graveyard</button>
+                <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Flip, Reference: current.Reference, Enabled: !current.FaceDown))">Flip face</button>
+                <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Position, Reference: current.Reference, Enabled: !current.Defense))">Switch position</button>
+                @if (selection.Zone == ZoneType.Hand)
+                {
+                    <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Reveal, Reference: current.Reference, Enabled: !current.Published))">Toggle reveal</button>
+                }
+                <button class="btn" disabled="@busy" @onclick="() => Move(view.Self.Seat, ZoneType.Hand)">Move to my hand</button>
+                @if (view.Opponent is { } opponent)
+                {
+                    <button class="btn" disabled="@busy" @onclick="() => Move(opponent.Seat, ZoneType.Hand)">Move to opponent hand</button>
+                }
+                <label>Deck position
+                    <select @bind="deckPosition">
+                        <option value="Top">Top</option><option value="Middle">Middle</option><option value="Bottom">Bottom</option>
+                    </select>
+                </label>
+                <button class="btn" disabled="@busy" @onclick="() => Move(view.Self.Seat, ZoneType.Deck)">Return to my deck</button>
+                @if (view.Opponent is { } other)
+                {
+                    <button class="btn" disabled="@busy" @onclick="() => Move(other.Seat, ZoneType.Deck)">Return to opponent deck</button>
+                }
+                <button class="btn" @onclick="CloseCard">Close card</button>
+                @if (placing) { <p>Choose an empty field slot.</p> }
+            </section>
+        }
+        <div class="board">
+            @if (view.Opponent is { } enemy)
             {
-                <form method="post" target="silent" action="@($"/battle/{Code}/select-deck")">
-                    <FormToken />
-                    <input type="hidden" name="deckId" value="@d.Id" />
-                    <button type="submit" class="btn @((self?.IsReady ?? false) || d.Total < 1 ? "disabled" : null)">@d.Name (@d.Total)</button>
-                </form>
+                <DuelParticipant Player="enemy" Placing="placing" Busy="busy" OpenZone="ShowZone" OpenCard="ShowCard" Place="Place" />
             }
+            <div class="center-controls">
+                <div>
+                    <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Coin))">Coin</button>
+                    <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Dice))">Dice</button>
+                </div>
+                <span class="center-results">Coin: @(string.IsNullOrEmpty(view.Coin) ? "-" : view.Coin) · Dice: @(view.Dice?.ToString() ?? "-")</span>
+            </div>
+            <DuelParticipant Player="view.Self" Own="true" Placing="placing" Busy="busy" OpenZone="ShowZone" OpenCard="ShowCard" Place="Place" Action="Send" />
         </div>
-        <div style="margin-top:8px;">
-            <form method="post" target="silent" action="@($"/battle/{Code}/ready")">
-                <FormToken />
-                <button type="submit" class="btn" disabled="@(!canReady)">@((self?.IsReady ?? false) ? "Waiting..." : "Ready")</button>
-            </form>
-        </div>
-        <div class="ready-hint">
-            <span>You: @(((self?.IsReady ?? false) ? "Ready" : "Not ready"))</span>
-            @if (match.Players.Count == 2)
-            {
-                var oppReady = match.GetOpponent(connectionId ?? "")?.IsReady ?? false;
-                <span> • Opponent: @(oppReady ? "Ready" : "Not ready")</span>
-            }
-        </div>
+        @if (confirmEnd)
+        {
+            <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.EndDuel))">Confirm end duel</button>
+            <button class="btn" @onclick="() => confirmEnd = false">Keep playing</button>
+        }
+        else
+        {
+            <button class="btn" @onclick="() => confirmEnd = true">End duel</button>
+        }
     }
-}
-
-@if (match is not null && match.Started)
-{
-    var self = match.GetByConn(connectionId ?? "");
-    var opp = match.GetOpponent(connectionId ?? "");
-    var ownerForPlace = string.IsNullOrWhiteSpace(placeCardId) ? Guid.Empty : GetOwnerUserId(placeCardId);
-
-    <div class="board">
-        @if (opp is not null)
-        {
-            <div class="player player-top">
-                <div class="player-info opp">
-                    <strong>@opp.Name</strong> — LP: @opp.LifePoints
-                </div>
-
-                <div class="hand">
-                    <h5>Opponent Hand</h5>
-                    <div class="hand-cards">
-                        @foreach (var hc in opp.Hand)
-                        {
-                            var canOpen = hc.IsRevealed && !string.IsNullOrWhiteSpace(hc.ImageUrl);
-                            if (canOpen)
-                            {
-                                <form method="get" action="@($"/battle/{Code}")">
-                                    <input type="hidden" name="details" value="@hc.Id" />
-                                    <button type="submit" class="card-btn">
-                                        <img class="card-img @(hc.IsDefense ? "defense" : null)" src="@hc.ImageUrl" alt="@hc.Name" />
-                                    </button>
-                                </form>
-                            }
-                            else
-                            {
-                                <img class="card-img @(hc.IsDefense ? "defense" : null)" src="@cardBack" alt="Card back" />
-                            }
-                        }
-                    </div>
-                </div>
-
-                <div class="row">
-                    <div class="deck">
-                        <form method="get" action="@($"/battle/{Code}")">
-                            <input type="hidden" name="oppdeck" value="1" />
-                            <button type="submit" class="btn">Deck (@opp.Deck.Count)</button>
-                        </form>
-                    </div>
-                    @for (int i = 0; i < 5; i++)
-                    {
-                        var c = opp.FieldSpellTraps.ElementAtOrDefault(i);
-                        <div class="slot spelltrap">
-                            @if (isPlacing)
-                            {
-                                <form method="post" action="@($"/battle/{Code}/move")">
-                                    <FormToken />
-                                    <input type="hidden" name="cardId" value="@placeCardId" />
-                                    <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
-                                    <input type="hidden" name="targetUserId" value="@oppUserId" />
-                                    <input type="hidden" name="zone" value="FieldSpellTrap" />
-                                    <input type="hidden" name="index" value="@i" />
-                                    <input type="hidden" name="deckPos" value="Top" />
-                                    <input type="hidden" name="faceDown" value="@placeFaceDown.ToString().ToLower()" />
-                                    <input type="hidden" name="defense" value="@placeDefense.ToString().ToLower()" />
-                                    <input type="hidden" name="placeFlow" value="1" />
-                                    <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                                    <button type="submit" class="btn">Place @(i + 1)</button>
-                                </form>
-                            }
-                            @if (c is not null)
-                            {
-                                var canOpen = !c.IsFaceDown && c.IsRevealed;
-                                if (canOpen)
-                                {
-                                    <form method="get" action="@($"/battle/{Code}")">
-                                        <input type="hidden" name="details" value="@c.Id" />
-                                        <button type="submit" class="card-btn">
-                                            <img class="slot-img @(c.IsDefense ? "defense" : null)" src="@(string.IsNullOrWhiteSpace(c.ImageUrl) ? cardBack : c.ImageUrl)" alt="@c.Name" title="@c.Name" />
-                                        </button>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <img class="slot-img @(c.IsDefense ? "defense" : null)" src="@cardBack" alt="Card back" />
-                                }
-                            }
-                        </div>
-                    }
-                </div>
-                <div class="row">
-                    <div class="graveyard">
-                        <form method="get" action="@($"/battle/{Code}")">
-                            <input type="hidden" name="gy" value="opp" />
-                            <button type="submit" class="btn">GY (@opp.Graveyard.Count)</button>
-                        </form>
-                    </div>
-                    @for (int i = 0; i < 5; i++)
-                    {
-                        var c = opp.FieldMonsters.ElementAtOrDefault(i);
-                        <div class="slot monster">
-                            @if (isPlacing)
-                            {
-                                <form method="post" action="@($"/battle/{Code}/move")">
-                                    <FormToken />
-                                    <input type="hidden" name="cardId" value="@placeCardId" />
-                                    <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
-                                    <input type="hidden" name="targetUserId" value="@oppUserId" />
-                                    <input type="hidden" name="zone" value="FieldMonster" />
-                                    <input type="hidden" name="index" value="@i" />
-                                    <input type="hidden" name="deckPos" value="Top" />
-                                    <input type="hidden" name="faceDown" value="@placeFaceDown.ToString().ToLower()" />
-                                    <input type="hidden" name="defense" value="@placeDefense.ToString().ToLower()" />
-                                    <input type="hidden" name="placeFlow" value="1" />
-                                    <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                                    <button type="submit" class="btn">Place @(i + 1)</button>
-                                </form>
-                            }
-                            @if (c is not null)
-                            {
-                                var canOpen = !c.IsFaceDown && c.IsRevealed;
-                                if (canOpen)
-                                {
-                                    <form method="get" action="@($"/battle/{Code}")">
-                                        <input type="hidden" name="details" value="@c.Id" />
-                                        <button type="submit" class="card-btn">
-                                            <img class="slot-img @(c.IsDefense ? "defense" : null)" src="@(string.IsNullOrWhiteSpace(c.ImageUrl) ? cardBack : c.ImageUrl)" alt="@c.Name" title="@c.Name" />
-                                        </button>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <img class="slot-img @(c.IsDefense ? "defense" : null)" src="@cardBack" alt="Card back" />
-                                }
-                            }
-                        </div>
-                    }
-                    <div class="field-magic">
-                        @if (isPlacing)
-                        {
-                            <form method="post" action="@($"/battle/{Code}/move")">
-                                <FormToken />
-                                <input type="hidden" name="cardId" value="@placeCardId" />
-                                <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
-                                <input type="hidden" name="targetUserId" value="@oppUserId" />
-                                <input type="hidden" name="zone" value="FieldMagic" />
-                                <input type="hidden" name="index" value="0" />
-                                <input type="hidden" name="deckPos" value="Top" />
-                                <input type="hidden" name="faceDown" value="@placeFaceDown.ToString().ToLower()" />
-                                <input type="hidden" name="defense" value="@placeDefense.ToString().ToLower()" />
-                                <input type="hidden" name="placeFlow" value="1" />
-                                <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                                <button type="submit" class="btn">Place</button>
-                            </form>
-                        }
-                        @if (opp.FieldMagic is null)
-                        {
-                            <div>Field</div>
-                        }
-                        else
-                        {
-                            var c = opp.FieldMagic;
-                            var canOpen = !c.IsFaceDown && c.IsRevealed;
-                            if (canOpen)
-                            {
-                                <form method="get" action="@($"/battle/{Code}")">
-                                    <input type="hidden" name="details" value="@c.Id" />
-                                    <button type="submit" class="card-btn">
-                                        <img class="slot-img @(c.IsDefense ? "defense" : null)" src="@(string.IsNullOrWhiteSpace(c.ImageUrl) ? cardBack : c.ImageUrl)" alt="@c.Name" title="@c.Name" />
-                                    </button>
-                                </form>
-                            }
-                            else
-                            {
-                                <img class="slot-img @(c.IsDefense ? "defense" : null)" src="@cardBack" alt="Card back" />
-                            }
-                        }
-                    </div>
-                </div>
-            </div>
-        }
-
-        <div class="center-controls">
-            <div class="center-buttons">
-                <form method="post" target="silent" action="@($"/battle/{Code}/coin-shared")" style="display:inline-block; margin-right:8px;">
-                    <FormToken />
-                    <button type="submit" class="btn">Coin</button>
-                </form>
-                <form method="post" target="silent" action="@($"/battle/{Code}/dice-shared")" style="display:inline-block;">
-                    <FormToken />
-                    <button type="submit" class="btn">Dice</button>
-                </form>
-            </div>
-            <div class="center-results">
-                <span>Coin: @(match.IsCoinRolling ? "???" : string.IsNullOrWhiteSpace(match.SharedCoin) ? "-" : match.SharedCoin)</span>
-                <span style="margin-left:12px;">Dice: @(match.IsDiceRolling ? "???" : string.IsNullOrWhiteSpace(match.SharedDice) ? "-" : match.SharedDice)</span>
-            </div>
-        </div>
-
-        @if (self is not null)
-        {
-            <div class="player player-bottom">
-                <div class="player-info me">
-                    <strong>@self.Name</strong>
-                    <form method="post" target="silent" action="@($"/battle/{Code}/lp")" style="display:inline-flex; gap:6px; align-items:center; margin-left:8px;">
-                        <FormToken />
-                        <input type="hidden" name="targetUserId" value="@selfUserId" />
-                        <input type="number" name="delta" step="1" value="0" style="width:90px;" />
-                        <button type="submit" class="btn">Apply</button>
-                    </form>
-                    <span style="margin-left:8px;">LP: @self.LifePoints</span>
-                </div>
-
-                <div class="row">
-                    <div class="field-magic">
-                        @if (isPlacing)
-                        {
-                            <form method="post" action="@($"/battle/{Code}/move")">
-                                <FormToken />
-                                <input type="hidden" name="cardId" value="@placeCardId" />
-                                <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
-                                <input type="hidden" name="targetUserId" value="@selfUserId" />
-                                <input type="hidden" name="zone" value="FieldMagic" />
-                                <input type="hidden" name="index" value="0" />
-                                <input type="hidden" name="deckPos" value="Top" />
-                                <input type="hidden" name="faceDown" value="@placeFaceDown.ToString().ToLower()" />
-                                <input type="hidden" name="defense" value="@placeDefense.ToString().ToLower()" />
-                                <input type="hidden" name="placeFlow" value="1" />
-                                <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                                <button type="submit" class="btn">Place</button>
-                            </form>
-                        }
-                        @if (self.FieldMagic is null)
-                        {
-                            <div>Field</div>
-                        }
-                        else
-                        {
-                            var c = self.FieldMagic;
-                            <form method="get" action="@($"/battle/{Code}")">
-                                <input type="hidden" name="details" value="@c.Id" />
-                                <button type="submit" class="card-btn">
-                                    <img class="slot-img @(c.IsDefense ? "defense" : null)" src="@(c.IsFaceDown || string.IsNullOrWhiteSpace(c.ImageUrl) ? cardBack : c.ImageUrl)" alt="@c.Name" title="@c.Name" />
-                                </button>
-                            </form>
-                        }
-                    </div>
-                    @for (int i = 0; i < 5; i++)
-                    {
-                        var c = self.FieldMonsters.ElementAtOrDefault(i);
-                        <div class="slot monster">
-                            @if (isPlacing)
-                            {
-                                <form method="post" action="@($"/battle/{Code}/move")">
-                                    <FormToken />
-                                    <input type="hidden" name="cardId" value="@placeCardId" />
-                                    <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
-                                    <input type="hidden" name="targetUserId" value="@selfUserId" />
-                                    <input type="hidden" name="zone" value="FieldMonster" />
-                                    <input type="hidden" name="index" value="@i" />
-                                    <input type="hidden" name="deckPos" value="Top" />
-                                    <input type="hidden" name="faceDown" value="@placeFaceDown.ToString().ToLower()" />
-                                    <input type="hidden" name="defense" value="@placeDefense.ToString().ToLower()" />
-                                    <input type="hidden" name="placeFlow" value="1" />
-                                    <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                                    <button type="submit" class="btn">Place @(i + 1)</button>
-                                </form>
-                            }
-                            @if (c is not null)
-                            {
-                                <form method="get" action="@($"/battle/{Code}")">
-                                    <input type="hidden" name="details" value="@c.Id" />
-                                    <button type="submit" class="card-btn">
-                                        <img class="slot-img @(c.IsDefense ? "defense" : null)" src="@(c.IsFaceDown || string.IsNullOrWhiteSpace(c.ImageUrl) ? cardBack : c.ImageUrl)" alt="@c.Name" title="@c.Name" />
-                                    </button>
-                                </form>
-                            }
-                        </div>
-                    }
-                    <div class="graveyard">
-                        <form method="get" action="@($"/battle/{Code}")">
-                            <input type="hidden" name="gy" value="self" />
-                            <button type="submit" class="btn">GY (@self.Graveyard.Count)</button>
-                        </form>
-                    </div>
-                </div>
-                <div class="row">
-                    @for (int i = 0; i < 5; i++)
-                    {
-                        var c = self.FieldSpellTraps.ElementAtOrDefault(i);
-                        <div class="slot spelltrap">
-                            @if (isPlacing)
-                            {
-                                <form method="post" action="@($"/battle/{Code}/move")">
-                                    <FormToken />
-                                    <input type="hidden" name="cardId" value="@placeCardId" />
-                                    <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
-                                    <input type="hidden" name="targetUserId" value="@selfUserId" />
-                                    <input type="hidden" name="zone" value="FieldSpellTrap" />
-                                    <input type="hidden" name="index" value="@i" />
-                                    <input type="hidden" name="deckPos" value="Top" />
-                                    <input type="hidden" name="faceDown" value="@placeFaceDown.ToString().ToLower()" />
-                                    <input type="hidden" name="defense" value="@placeDefense.ToString().ToLower()" />
-                                    <input type="hidden" name="placeFlow" value="1" />
-                                    <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                                    <button type="submit" class="btn">Place @(i + 1)</button>
-                                </form>
-                            }
-                            @if (c is not null)
-                            {
-                                <form method="get" action="@($"/battle/{Code}")">
-                                    <input type="hidden" name="details" value="@c.Id" />
-                                    <button type="submit" class="card-btn">
-                                        <img class="slot-img @(c.IsDefense ? "defense" : null)" src="@(c.IsFaceDown || string.IsNullOrWhiteSpace(c.ImageUrl) ? cardBack : c.ImageUrl)" alt="@c.Name" title="@c.Name" />
-                                    </button>
-                                </form>
-                            }
-                        </div>
-                    }
-                    <div class="deck">
-                        <form method="get" action="@($"/battle/{Code}")">
-                            <input type="hidden" name="deck" value="self" />
-                            <button type="submit" class="btn">Deck (@self.Deck.Count)</button>
-                        </form>
-                        <div class="draw-box">
-                            <form method="post" target="silent" action="@($"/battle/{Code}/draw")">
-                                <FormToken />
-                                <button type="submit" class="btn">Draw 1</button>
-                            </form>
-                            <form method="post" target="silent" action="@($"/battle/{Code}/shuffle")">
-                                <FormToken />
-                                <button type="submit" class="btn">Shuffle</button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="hand">
-                    <h5>Your Hand</h5>
-                    <div class="hand-cards">
-                        @foreach (var c in self.Hand)
-                        {
-                            <form method="get" action="@($"/battle/{Code}")">
-                                <input type="hidden" name="details" value="@c.Id" />
-                                <button type="submit" class="card-btn">
-                                    <img class="card-img @(c.IsDefense ? "defense" : null)" src="@(string.IsNullOrWhiteSpace(c.ImageUrl) ? cardBack : c.ImageUrl)" alt="@c.Name" title="@c.Name" />
-                                </button>
-                            </form>
-                        }
-                    </div>
-                </div>
-            </div>
-        }
-    </div>
-}
-
-@if (!string.IsNullOrWhiteSpace(gyScope) && gyCards is not null)
-{
-    <dialog open class="modal">
-        <div class="modal-header">
-            <strong>@(gyScope == "self" ? "Your Graveyard" : "Opponent Graveyard")</strong>
-        </div>
-        <div class="modal-body">
-            <div class="cards-row">
-                @foreach (var c in gyCards)
-                {
-                    <form method="get" action="@($"/battle/{Code}")">
-                        <input type="hidden" name="details" value="@c.Id" />
-                        <button type="submit" class="card-btn">
-                            <img class="card-img" src="@(string.IsNullOrWhiteSpace(c.ImageUrl) ? cardBack : c.ImageUrl)" alt="@c.Name" title="@c.Name" />
-                        </button>
-                    </form>
-                }
-            </div>
-            <div class="modal-actions">
-                <form method="get" action="@($"/battle/{Code}")">
-                    <button type="submit" class="btn">Close</button>
-                </form>
-            </div>
-        </div>
-    </dialog>
-}
-
-@if (!string.IsNullOrWhiteSpace(deckScope) && deckCards is not null)
-{
-    <dialog open class="modal">
-        <div class="modal-header">
-            <strong>Your Deck</strong>
-        </div>
-        <div class="modal-body">
-            <div class="cards-row">
-                @foreach (var c in deckCards)
-                {
-                    <form method="get" action="@($"/battle/{Code}")">
-                        <input type="hidden" name="details" value="@c.Id" />
-                        <button type="submit" class="card-btn">
-                            <img class="card-img" src="@(string.IsNullOrWhiteSpace(c.ImageUrl) ? cardBack : c.ImageUrl)" alt="@c.Name" title="@c.Name" />
-                        </button>
-                    </form>
-                }
-            </div>
-            <div class="modal-actions">
-                <form method="get" action="@($"/battle/{Code}")">
-                    <button type="submit" class="btn">Close</button>
-                </form>
-            </div>
-        </div>
-    </dialog>
-}
-
-@if (!string.IsNullOrWhiteSpace(detailsId) && selected is not null)
-{
-    <dialog open class="modal">
-        <div class="modal-body">
-            <div class="modal-main-col">
-                <img src="@(string.IsNullOrWhiteSpace(selected.ImageUrl) ? cardBack : selected.ImageUrl)" alt="@selected.Name" class="modal-card" />
-                <div class="modal-info-col">
-                    <div class="info-title">@selected.Name</div>
-                    @if (selected.Level.HasValue && selected.Level.Value > 0)
-                    {
-                        <div class="info-row">Level: @selected.Level</div>
-                    }
-                    <div class="info-row">
-                        @if (selected.Attack.HasValue && selected.Attack.Value > 0)
-                        {
-                            <span>ATK: @selected.Attack</span>
-                        }
-                        @if (selected.Defense.HasValue && selected.Defense.Value > 0)
-                        {
-                            <span style="margin-left:12px;">DEF: @selected.Defense</span>
-                        }
-                    </div>
-                    <div class="modal-desc">@selected.Description</div>
-                </div>
-            </div>
-
-            <div class="options-grid">
-                <form method="get" action="@($"/battle/{Code}")" class="opt-span-2">
-                    <input type="hidden" name="details" value="@selected.Id" />
-                    <label>
-                        Face
-                        <select name="faceDown">
-                            <option value="false" selected>Up</option>
-                            <option value="true">Down</option>
-                        </select>
-                    </label>
-                    <label>
-                        Position
-                        <select name="defense">
-                            <option value="false" selected>Attack</option>
-                            <option value="true">Defense</option>
-                        </select>
-                    </label>
-                    <button type="submit" name="place" value="@selected.Id" class="btn">Confirm & choose slot</button>
-                </form>
-
-                <form method="post" action="@($"/battle/{Code}/move")" class="opt-full">
-                    <FormToken />
-                    <input type="hidden" name="cardId" value="@selected.Id" />
-                    <input type="hidden" name="ownerUserId" value="@GetOwnerUserId(selected.Id)" />
-                    <input type="hidden" name="targetUserId" value="@selfUserId" />
-                    <input type="hidden" name="zone" value="Graveyard" />
-                    <input type="hidden" name="index" value="0" />
-                    <input type="hidden" name="deckPos" value="Top" />
-                    <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                    <button type="submit" class="btn">Send to Graveyard</button>
-                </form>
-
-                <form method="post" action="@($"/battle/{Code}/facedown")">
-                    <FormToken />
-                    <input type="hidden" name="cardId" value="@selected.Id" />
-                    <input type="hidden" name="ownerUserId" value="@GetOwnerUserId(selected.Id)" />
-                    <input type="hidden" name="faceDown" value="@((!selected.IsFaceDown).ToString().ToLower())" />
-                    <input type="hidden" name="reveal" value="@((!selected.IsFaceDown).ToString().ToLower())" />
-                    <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                    <button type="submit" class="btn">Flip face</button>
-                </form>
-
-                <form method="post" action="@($"/battle/{Code}/defense")">
-                    <FormToken />
-                    <input type="hidden" name="cardId" value="@selected.Id" />
-                    <input type="hidden" name="ownerUserId" value="@GetOwnerUserId(selected.Id)" />
-                    <input type="hidden" name="defense" value="@((!selected.IsDefense).ToString().ToLower())" />
-                    <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                    <button type="submit" class="btn">Switch position</button>
-                </form>
-
-                <form method="post" action="@($"/battle/{Code}/move")">
-                    <FormToken />
-                    <input type="hidden" name="cardId" value="@selected.Id" />
-                    <input type="hidden" name="ownerUserId" value="@GetOwnerUserId(selected.Id)" />
-                    <input type="hidden" name="targetUserId" value="@selfUserId" />
-                    <input type="hidden" name="zone" value="Hand" />
-                    <input type="hidden" name="index" value="0" />
-                    <input type="hidden" name="deckPos" value="Top" />
-                    <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                    <button type="submit" class="btn">Move to my hand</button>
-                </form>
-
-                @if (oppUserId != Guid.Empty)
-                {
-                    <form method="post" action="@($"/battle/{Code}/move")">
-                        <FormToken />
-                        <input type="hidden" name="cardId" value="@selected.Id" />
-                        <input type="hidden" name="ownerUserId" value="@GetOwnerUserId(selected.Id)" />
-                        <input type="hidden" name="targetUserId" value="@oppUserId" />
-                        <input type="hidden" name="zone" value="Hand" />
-                        <input type="hidden" name="index" value="0" />
-                        <input type="hidden" name="deckPos" value="Top" />
-                        <input type="hidden" name="returnTo" value="@($"/battle/{Code}")" />
-                        <button type="submit" class="btn">Move to opponent hand</button>
-                    </form>
-                }
-
-                <form method="get" action="@($"/battle/{Code}")" class="opt-full">
-                    <button type="submit" class="btn">Close</button>
-                </form>
-            </div>
-        </div>
-    </dialog>
+    <DuelLog Entries="view.Log" Self="view.Self.Seat" />
 }
 
 @code {
     [Parameter] public string? Code { get; set; }
+    [SupplyParameterFromQuery(Name = "code")] public string? QueryCode { get; set; }
 
+    private readonly CancellationTokenSource lifetime = new();
     private HubConnection? hub;
-    private string? connectionId;
-    private RuntimeMatch? match;
-    private List<DeckOption>? deckOptions;
-    private bool connectionUnavailable;
-    private string cardBack = "/img/card-back.jpg";
-
-    private string? detailsId;
-    private RuntimeCard? selected;
-
-    private string? placeCardId;
-    private bool placeFaceDown;
-    private bool placeDefense;
-    private bool isPlacing => !string.IsNullOrWhiteSpace(placeCardId);
-    private RuntimeCard? selectedForPlace;
-
-    private string? gyScope;
-    private List<RuntimeCard>? gyCards;
-
-    private string? deckScope;
-    private List<RuntimeCard>? deckCards;
-
-    private Guid selfUserId => match?.GetByConn(connectionId ?? "")?.UserId ?? Guid.Empty;
-    private Guid oppUserId => match?.GetOpponent(connectionId ?? "")?.UserId ?? Guid.Empty;
-
-    private sealed class DeckOption
-    {
-        public Guid Id { get; set; }
-        public string Name { get; set; } = "";
-        public int Total { get; set; }
-    }
-
-    protected override void OnInitialized()
-    {
-        var uri = Nav.ToAbsoluteUri(Nav.Uri);
-        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
-        if (string.IsNullOrWhiteSpace(Code))
-            Code = query["code"];
-        detailsId = query["details"];
-        placeCardId = query["place"];
-        bool.TryParse(query["faceDown"], out placeFaceDown);
-        bool.TryParse(query["defense"], out placeDefense);
-
-        gyScope = query["gy"];
-        deckScope = query["deck"];
-
-    }
+    private DuelView? view;
+    private List<Deck> decks = [];
+    private long nextSequence = 1;
+    private string? feedback;
+    private bool busy;
+    private bool placing;
+    private bool faceDown;
+    private bool defense;
+    private bool confirmEnd;
+    private DeckPosition deckPosition = DeckPosition.Top;
+    private (int Seat, ZoneType Zone)? openZone;
+    private (int Seat, ZoneType Zone, Guid Reference)? selected;
+    private readonly HashSet<Guid> chosen = [];
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || string.IsNullOrWhiteSpace(Code)) return;
-
-        var address = Credentials.HubAddress();
-        var user = (await Authentication.GetAuthenticationStateAsync()).User;
-        var userId = SessionIdentity.UserIdFrom(user);
-        if (address is null || userId == Guid.Empty)
-        {
-            connectionUnavailable = true;
-            StateHasChanged();
-            return;
-        }
-
-        hub = new HubConnectionBuilder()
-            .WithUrl(address, options => options.AccessTokenProvider = async () =>
-                await Credentials.IssueAsync((await Authentication.GetAuthenticationStateAsync()).User))
-            .WithAutomaticReconnect()
-            .Build();
-
-        hub.On<string>("SetConnectionId", id => connectionId = id);
-        hub.On<RuntimeMatch>("UpdateMatch", m => InvokeAsync(() =>
-        {
-            match = m;
-            TryBindSelected();
-            TryBindPlaceSelected();
-            if (!string.IsNullOrWhiteSpace(gyScope)) BindGyCards();
-            if (!string.IsNullOrWhiteSpace(deckScope)) BindDeckCards();
-            StateHasChanged();
-        }));
-        hub.Reconnected += async id =>
-        {
-            connectionId = id;
-            await hub.InvokeAsync("JoinBattle", Code);
-        };
-
+        if (!firstRender) return;
+        var code = MatchSeats.Normalize(Code ?? QueryCode);
+        if (code.Length == 0) return;
         try
         {
-            await hub.StartAsync();
-            await hub.InvokeAsync("JoinBattle", Code);
+            var actor = await Sessions.ValidateAsync((await Authentication.GetAuthenticationStateAsync()).User, lifetime.Token);
+            var address = Credentials.HubAddress();
+            if (actor is null || address is null || await Seats.FindAsync(code, actor.UserId, lifetime.Token) is null)
+            {
+                feedback = "Battle is unavailable to this account.";
+                return;
+            }
+            decks = await DecksSvc.GetUserDecksAsync(actor.UserId);
+            lifetime.Token.ThrowIfCancellationRequested();
+            hub = new HubConnectionBuilder().WithUrl(address, options => options.AccessTokenProvider = async () =>
+                await Credentials.IssueAsync((await Authentication.GetAuthenticationStateAsync()).User, lifetime.Token))
+                .WithAutomaticReconnect().Build();
+            hub.On<DuelView>("UpdateMatch", update => InvokeAsync(() => Update(update)));
+            hub.Reconnecting += _ => InvokeAsync(() => ClearConnection("Reconnecting to the battle…"));
+            hub.Reconnected += async _ =>
+            {
+                await hub.InvokeAsync("JoinBattle", code, lifetime.Token);
+                await InvokeAsync(() => { feedback = null; StateHasChanged(); });
+            };
+            hub.Closed += _ => lifetime.IsCancellationRequested ? Task.CompletedTask :
+                InvokeAsync(() => ClearConnection("The battle connection ended. Reopen the battle from the lobby."));
+            await hub.StartAsync(lifetime.Token);
+            await hub.InvokeAsync("JoinBattle", code, lifetime.Token);
         }
-        catch (Exception exception) when (exception is HttpRequestException or Microsoft.AspNetCore.SignalR.HubException or InvalidOperationException)
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception error) when (error is Microsoft.AspNetCore.SignalR.HubException or HttpRequestException or InvalidOperationException)
         {
-            connectionUnavailable = true;
-            StateHasChanged();
-            return;
+            feedback = "Battle is unavailable to this account.";
         }
+        finally { if (!lifetime.IsCancellationRequested) StateHasChanged(); }
+    }
 
-        var decks = await DecksSvc.GetUserDecksAsync(userId);
-        deckOptions = decks.Select(d => new DeckOption
-        {
-            Id = d.Id,
-            Name = d.Name,
-            Total = d.Cards.Sum(c => c.Count)
-        }).ToList();
+    private void Update(DuelView update)
+    {
+        if (lifetime.IsCancellationRequested || (view is not null && update.Revision <= view.Revision)) return;
+        view = update;
+        nextSequence = Math.Max(nextSequence, update.NextSequence);
+        if (SelectedCard is null) CloseCard();
+        if (openZone is { } area && Player(area.Seat) is { } player)
+            chosen.IntersectWith(Cards(player, area.Zone).Where(card => card.Details is null).Select(card => card.Reference));
         StateHasChanged();
+    }
+
+    private async Task Send(DuelCommand command)
+    {
+        if (busy || view is null || hub?.State != HubConnectionState.Connected) return;
+        busy = true;
+        try
+        {
+            var result = await hub.InvokeAsync<DuelResult>("Execute", command with { Sequence = nextSequence }, lifetime.Token);
+            nextSequence = Math.Max(nextSequence, result.NextSequence);
+            feedback = result.Message;
+        }
+        catch (Exception error) when (error is Microsoft.AspNetCore.SignalR.HubException or InvalidOperationException or OperationCanceledException)
+        {
+            feedback = "The command could not be completed. Check the battle connection.";
+        }
+        finally { busy = false; }
+    }
+
+    private void ClearConnection(string message)
+    {
+        view = null;
+        nextSequence = 1;
+        feedback = message;
+        CloseZone();
+        StateHasChanged();
+    }
+
+    private DuelPlayerView? Player(int seat) => view?.Self.Seat == seat ? view.Self : view?.Opponent?.Seat == seat ? view.Opponent : null;
+    private string SeatName(int seat) => Player(seat)?.Name ?? $"Player {seat}";
+    private static DuelCardView[] Cards(DuelPlayerView player, ZoneType zone) => zone switch
+    {
+        ZoneType.Hand => player.Hand, ZoneType.Deck => player.Deck, ZoneType.Graveyard => player.Graveyard,
+        ZoneType.FieldMonster => player.Monsters.OfType<DuelCardView>().ToArray(),
+        ZoneType.FieldSpellTrap => player.Spells.OfType<DuelCardView>().ToArray(),
+        ZoneType.FieldMagic when player.Field is not null => [player.Field], _ => []
+    };
+    private DuelCardView? SelectedCard => selected is { } key && Player(key.Seat) is { } player
+        ? Array.Find(Cards(player, key.Zone), card => card.Reference == key.Reference) : null;
+
+    private void ShowZone((int Seat, ZoneType Zone) area) { OpenZone(area); CloseCard(); }
+    private void OpenZone((int Seat, ZoneType Zone) area) { openZone = area; chosen.Clear(); }
+    private void ShowCard((int Seat, ZoneType Zone, Guid Reference) card) { selected = card; placing = false; faceDown = defense = false; }
+    private void CloseZone() { openZone = null; chosen.Clear(); CloseCard(); }
+    private void CloseCard() { selected = null; placing = false; }
+    private void SelectReference(Guid reference, ChangeEventArgs e)
+    {
+        if (e.Value is true) chosen.Add(reference);
+        else chosen.Remove(reference);
+    }
+
+    private Task TogglePermission(ChangeEventArgs e) => Send(new(DuelAction.SetPermission, Enabled: e.Value is true));
+    private Task ViewZone((int Seat, ZoneType Zone) area, Guid[]? selection) => Send(new(DuelAction.View, Target: area.Seat, Zone: area.Zone, Selection: selection));
+    private Task Place((int Seat, ZoneType Zone, int Slot) target) => Move(target.Seat, target.Zone, target.Slot);
+    private async Task Move(int seat, ZoneType zone, int slot = 0)
+    {
+        if (selected is not { } card) return;
+        await Send(new(DuelAction.Move, Target: seat, Reference: card.Reference, Zone: zone, Slot: slot,
+            DeckPosition: deckPosition, Enabled: faceDown, Defense: defense));
+        CloseCard();
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (hub is not null)
-            await hub.DisposeAsync();
-    }
-
-    private void TryBindSelected()
-    {
-        selected = null;
-        if (match == null || string.IsNullOrWhiteSpace(detailsId)) return;
-        selected = FindById(detailsId);
-    }
-
-    private void TryBindPlaceSelected()
-    {
-        selectedForPlace = null;
-        if (match == null || string.IsNullOrWhiteSpace(placeCardId)) return;
-        selectedForPlace = FindById(placeCardId);
-    }
-
-    private void BindGyCards()
-    {
-        gyCards = null;
-        if (match == null || string.IsNullOrWhiteSpace(gyScope)) return;
-        var self = match.GetByConn(connectionId ?? "");
-        var opp = match.GetOpponent(connectionId ?? "");
-        if (gyScope == "self") gyCards = self?.Graveyard?.ToList() ?? new List<RuntimeCard>();
-        else if (gyScope == "opp") gyCards = opp?.Graveyard?.ToList() ?? new List<RuntimeCard>();
-    }
-
-    private void BindDeckCards()
-    {
-        deckCards = null;
-        if (match == null || string.IsNullOrWhiteSpace(deckScope)) return;
-        var self = match.GetByConn(connectionId ?? "");
-        if (deckScope == "self") deckCards = self?.Deck?.ToList() ?? new List<RuntimeCard>();
-    }
-
-    private RuntimeCard? FindById(string id)
-    {
-        foreach (var p in match!.Players)
-        {
-            var h = p.Hand.FirstOrDefault(x => x.Id == id);
-            if (h != null) return h;
-
-            var d = p.Deck.FirstOrDefault(x => x.Id == id);
-            if (d != null) return d;
-
-            var g = p.Graveyard.FirstOrDefault(x => x.Id == id);
-            if (g != null) return g;
-
-            for (int i = 0; i < p.FieldMonsters.Count; i++)
-                if (p.FieldMonsters[i]?.Id == id) return p.FieldMonsters[i];
-
-            for (int i = 0; i < p.FieldSpellTraps.Count; i++)
-                if (p.FieldSpellTraps[i]?.Id == id) return p.FieldSpellTraps[i];
-
-            if (p.FieldMagic?.Id == id) return p.FieldMagic;
-        }
-        return null;
-    }
-
-    private Guid GetOwnerUserId(string cid)
-    {
-        if (match == null) return Guid.Empty;
-        foreach (var p in match.Players)
-        {
-            if (p.Hand.Any(x => x.Id == cid)) return p.UserId;
-            if (p.Deck.Any(x => x.Id == cid)) return p.UserId;
-            if (p.Graveyard.Any(x => x.Id == cid)) return p.UserId;
-            if (p.FieldMagic?.Id == cid) return p.UserId;
-            if (p.FieldMonsters.Any(x => x?.Id == cid)) return p.UserId;
-            if (p.FieldSpellTraps.Any(x => x?.Id == cid)) return p.UserId;
-        }
-        return Guid.Empty;
+        await lifetime.CancelAsync();
+        if (hub is not null) await hub.DisposeAsync();
+        lifetime.Dispose();
     }
 }

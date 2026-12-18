@@ -3,8 +3,15 @@
     <Router AppAssembly="@typeof(App).Assembly">
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
-                <NotAuthorized>
-                    <p>You need to login. <a href="/login">Login</a></p>
+                <NotAuthorized Context="denied">
+                    @if (denied.User.Identity?.IsAuthenticated == true)
+                    {
+                        <p>This page is unavailable to this account.</p>
+                    }
+                    else
+                    {
+                        <p>You need to login. <a href="/login">Login</a></p>
+                    }
                 </NotAuthorized>
             </AuthorizeRouteView>
             <FocusOnNavigate RouteData="@routeData" Selector="h1" />

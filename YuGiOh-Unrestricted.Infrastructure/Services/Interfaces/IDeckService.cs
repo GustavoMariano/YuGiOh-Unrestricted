@@ -6,8 +6,8 @@ public interface IDeckService
 {
     Task<List<Deck>> GetUserDecksAsync(Guid userId);
     Task<Deck> CreateDeckAsync(Guid userId, string name);
-    Task<Deck?> GetDeckAsync(Guid deckId);
-    Task RenameDeckAsync(Guid deckId, string newName);
-    Task<bool> AddCopyAsync(Guid deckId, Guid cardId);
-    Task RemoveCopyAsync(Guid deckId, Guid cardId);
+    Task<Deck?> GetDeckAsync(Guid userId, Guid deckId);
+    Task RenameDeckAsync(Guid userId, Guid deckId, string newName);
+    Task<bool> AddCopyAsync(Guid userId, Guid deckId, Guid cardId);
+    Task RemoveCopyAsync(Guid userId, Guid deckId, Guid cardId);
 }
