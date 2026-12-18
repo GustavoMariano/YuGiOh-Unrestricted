@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using YuGiOh_Unrestricted.Core.Models;
+using YuGiOh_Unrestricted.Infrastructure.Data;
 using YuGiOh_Unrestricted.Infrastructure.Services.Implementations;
 using YuGiOh_Unrestricted.Tests.Persistence;
 
@@ -17,7 +19,7 @@ public class DeckServiceTests
         var other = new User { Nickname = "Other" };
         db.Users.AddRange(owner, other);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var service = new DeckService(db);
+        var service = new DeckService(database);
 
         var deck = await service.CreateDeckAsync(owner.Id, "Zulu");
         await service.CreateDeckAsync(owner.Id, "Alpha");
@@ -25,7 +27,7 @@ public class DeckServiceTests
         await service.RenameDeckAsync(owner.Id, deck.Id, "Beta");
 
         await using var verification = database.CreateContext();
-        var reader = new DeckService(verification);
+        var reader = new DeckService(database);
         Assert.Collection(await reader.GetUserDecksAsync(owner.Id),
             item => Assert.Equal("Alpha", item.Name),
             item => Assert.Equal("Beta", item.Name));
@@ -42,12 +44,12 @@ public class DeckServiceTests
         var owner = new User { Nickname = "Owner" };
         db.Users.Add(owner);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var service = new DeckService(db);
+        var service = new DeckService(database);
 
         for (var i = 1; i <= 3; i++)
             await service.CreateDeckAsync(owner.Id, $"Deck {i}");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateDeckAsync(owner.Id, "Fourth"));
+        await Assert.ThrowsAsync<DeckLimitReachedException>(() => service.CreateDeckAsync(owner.Id, "Fourth"));
         Assert.Equal(3, (await service.GetUserDecksAsync(owner.Id)).Count);
     }
 
@@ -61,7 +63,7 @@ public class DeckServiceTests
         var deck = new Deck { User = new User { Nickname = "Owner" } };
         db.AddRange(card, deck);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var service = new DeckService(db);
+        var service = new DeckService(database);
 
         for (var i = 1; i <= 3; i++)
             Assert.True(await service.AddCopyAsync(deck.UserId, deck.Id, card.Id));
@@ -94,7 +96,7 @@ public class DeckServiceTests
         var excess = new Card { Name = "Excess" };
         db.AddRange(deck, fiftieth, excess);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var service = new DeckService(db);
+        var service = new DeckService(database);
 
         Assert.True(await service.AddCopyAsync(deck.UserId, deck.Id, fiftieth.Id));
         Assert.False(await service.AddCopyAsync(deck.UserId, deck.Id, excess.Id));
@@ -107,11 +109,42 @@ public class DeckServiceTests
         await using var database = new SqliteTestDatabase();
         await using var db = database.CreateContext();
         await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
-        var service = new DeckService(db);
+        var service = new DeckService(database);
         var missing = Guid.NewGuid();
 
         await Assert.ThrowsAsync<DeckUnavailableException>(() => service.RenameDeckAsync(Guid.NewGuid(), missing, "Missing"));
         await Assert.ThrowsAsync<DeckUnavailableException>(() => service.AddCopyAsync(Guid.NewGuid(), missing, Guid.NewGuid()));
         await Assert.ThrowsAsync<DeckUnavailableException>(() => service.RemoveCopyAsync(Guid.NewGuid(), missing, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task ConcurrentDeckWritesKeepExistingLimitsAndNeverLoseCopyChanges()
+    {
+        var stop = TestContext.Current.CancellationToken;
+        await using var host = new ApplicationTests.TestHost();
+        await host.MigrateAsync(stop);
+        var contexts = host.Services.GetRequiredService<IDbContextFactory<GameDbContext>>();
+        await using var db = await contexts.CreateDbContextAsync(stop);
+        var user = new User { Nickname = "Concurrent decks" };
+        var card = new Card { Name = "Synthetic concurrent card" };
+        db.AddRange(user, card);
+        await db.SaveChangesAsync(stop);
+        var decks = new DeckService(contexts);
+
+        var created = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(async () =>
+        {
+            try { return await decks.CreateDeckAsync(user.Id); }
+            catch (DeckLimitReachedException) { return null; }
+        }, stop)));
+        var saved = await decks.GetUserDecksAsync(user.Id);
+        Assert.Equal(3, created.Count(d => d is not null));
+        Assert.Equal(["Deck 1", "Deck 2", "Deck 3"], saved.Select(d => d.Name));
+
+        var deck = saved[0];
+        var increments = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() => decks.AddCopyAsync(user.Id, deck.Id, card.Id), stop)));
+        Assert.Equal(3, increments.Count(added => added));
+        Assert.Equal(3, (await db.DeckCards.AsNoTracking().SingleAsync(stop)).Count);
+        await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(() => decks.RemoveCopyAsync(user.Id, deck.Id, card.Id), stop)));
+        Assert.Empty(await db.DeckCards.ToListAsync(stop));
     }
 }

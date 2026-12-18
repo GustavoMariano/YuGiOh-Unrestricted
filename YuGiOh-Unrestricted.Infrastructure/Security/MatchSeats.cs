@@ -1,10 +1,11 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using YuGiOh_Unrestricted.Core.Models;
 using YuGiOh_Unrestricted.Infrastructure.Data;
 
 namespace YuGiOh_Unrestricted.Infrastructure.Security;
 
-public sealed record MatchSeat(Guid UserId, string Nickname);
+public sealed record MatchSeat(Guid UserId, string Nickname, int Number);
 public sealed record MatchRoster(Guid Id, string Code, MatchSeat[] Seats);
 
 public sealed class MatchSeats(IDbContextFactory<GameDbContext> contexts)
@@ -22,13 +23,17 @@ public sealed class MatchSeats(IDbContextFactory<GameDbContext> contexts)
             var code = matchId.ToString("N")[..6].ToUpperInvariant();
             await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
             var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO Matches (Id, Code, Turn)
-                SELECT {matchId}, {code}, 1 WHERE NOT EXISTS (SELECT 1 FROM Matches WHERE Code = {code})
+                INSERT INTO Matches (Id, Code, Turn) VALUES ({matchId}, {code}, 1)
+                ON CONFLICT (Code) DO NOTHING
                 """, cancellationToken);
             if (inserted == 0) continue;
 
-            db.MatchPlayers.Add(new MatchPlayer { MatchId = matchId, UserId = actor.UserId, Nickname = actor.Nickname });
-            await db.SaveChangesAsync(cancellationToken);
+            db.MatchPlayers.Add(new MatchPlayer { MatchId = matchId, UserId = actor.UserId, Nickname = actor.Nickname, Seat = 1 });
+            try { await db.SaveChangesAsync(cancellationToken); }
+            catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 787 })
+            {
+                throw new MatchUnavailableException();
+            }
             await tx.CommitAsync(cancellationToken);
             return code;
         }
@@ -40,13 +45,12 @@ public sealed class MatchSeats(IDbContextFactory<GameDbContext> contexts)
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         // SQLite serializes writes. Capacity and duplicate checks are part of the same statement as the insert.
         await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO MatchPlayers (Id, MatchId, UserId, Nickname)
-            SELECT {Guid.NewGuid()}, m.Id, {actor.UserId}, {actor.Nickname}
-            FROM Matches AS m
-            WHERE m.Code = {code} AND (SELECT COUNT(*) FROM Matches WHERE Code = {code}) = 1
+            INSERT INTO MatchPlayers (Id, MatchId, UserId, Nickname, Seat)
+            SELECT {Guid.NewGuid()}, m.Id, u.Id, u.Nickname, 3 - p.Seat
+            FROM Matches AS m JOIN MatchPlayers AS p ON p.MatchId = m.Id
+            JOIN Users AS u ON u.Id = {actor.UserId}
+            WHERE m.Code = {code} AND p.UserId <> u.Id
             AND (SELECT COUNT(*) FROM MatchPlayers WHERE MatchId = m.Id) = 1
-            AND EXISTS (SELECT 1 FROM MatchPlayers AS p INNER JOIN Users AS u ON u.Id = p.UserId
-                        WHERE p.MatchId = m.Id AND p.UserId <> {actor.UserId})
             """, cancellationToken);
         return await FindAsync(code, actor.UserId, cancellationToken) is not null;
     }
@@ -55,14 +59,11 @@ public sealed class MatchSeats(IDbContextFactory<GameDbContext> contexts)
     {
         if (userId == Guid.Empty || !IsCode(code)) return null;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
-        var matches = await db.Matches.AsNoTracking().Where(m => m.Code == code).OrderBy(m => m.Id).Take(2)
-            .Include(m => m.Players).ToListAsync(cancellationToken);
-        if (matches is not [var match] || match.Players.Count is < 1 or > 2) return null;
-
-        var ids = match.Players.Select(p => p.UserId).ToArray();
-        if (!ids.Contains(userId) || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length) return null;
-        var seats = await db.Users.Where(u => ids.Contains(u.Id)).Select(u => new MatchSeat(u.Id, u.Nickname))
-            .ToArrayAsync(cancellationToken);
-        return seats.Length == ids.Length ? new MatchRoster(match.Id, match.Code, seats) : null;
+        return await db.Matches.AsNoTracking().Where(m => m.Code == code && m.Players.Any(p => p.UserId == userId))
+            .Select(m => new MatchRoster(m.Id, m.Code, m.Players.OrderBy(p => p.Seat)
+                .Select(p => new MatchSeat(p.UserId, p.User.Nickname, p.Seat)).ToArray()))
+            .SingleOrDefaultAsync(cancellationToken);
     }
 }
+
+public sealed class MatchUnavailableException() : InvalidOperationException("Battle is unavailable.");

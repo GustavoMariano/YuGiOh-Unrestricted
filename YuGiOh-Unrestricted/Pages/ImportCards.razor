@@ -5,8 +5,7 @@
 @inject SessionStore Sessions
 @using System.Text.Json
 @using Microsoft.AspNetCore.Components.Forms
-@using Microsoft.EntityFrameworkCore
-@inject YuGiOh_Unrestricted.Infrastructure.Data.GameDbContext Db
+@inject ICardService Cards
 
 <h3>Import Cards</h3>
 
@@ -69,16 +68,8 @@
             }
 
             var additions = new List<YuGiOh_Unrestricted.Core.Models.Card>();
-            var skipped = 0;
-
             foreach (var c in root.data)
             {
-                if (await Db.Cards.AnyAsync(x => x.CardId == c.id))
-                {
-                    skipped++;
-                    continue;
-                }
-
                 var imgUrl =
                     c.card_images?.FirstOrDefault(x => x.id == c.id)?.image_url
                     ?? c.card_images?.FirstOrDefault()?.image_url
@@ -103,9 +94,8 @@
             if (await Sessions.ValidateAsync(principal) is null || !(await Authorization.AuthorizeAsync(principal, "CatalogOperator")).Succeeded)
                 return;
 
-            Db.Cards.AddRange(additions);
-            await Db.SaveChangesAsync();
-            status = $"Import complete. Added {additions.Count} new cards, skipped {skipped}.";
+            var added = await Cards.ImportAsync(additions);
+            status = $"Import complete. Added {added} new cards, skipped {additions.Count - added}.";
         }
         catch (Exception)
         {

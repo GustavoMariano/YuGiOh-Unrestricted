@@ -10,7 +10,7 @@ public static class DeckRules
 
     public static bool CanAddCard(Deck deck, Guid cardId)
     {
-        var total = deck.Cards.Sum(c => c.Count);
+        var total = deck.Cards.Sum(c => (long)c.Count);
         if (total >= MaxCards) return false;
 
         var dc = deck.Cards.FirstOrDefault(c => c.CardId == cardId);

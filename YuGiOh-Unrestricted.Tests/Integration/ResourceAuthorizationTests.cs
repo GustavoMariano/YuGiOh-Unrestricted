@@ -89,4 +89,19 @@ public class ResourceAuthorizationTests
         host.Services.GetRequiredService<IConfiguration>()["Catalog:OperatorIds:0"] = owner.Id.ToString();
         Assert.Contains("Waiting for file", await browser.GetStringAsync("/import-cards", Stop));
     }
+
+    [Fact]
+    public async Task InvalidHostRollsBackBothRows()
+    {
+        await using var host = new ApplicationTests.TestHost();
+        await host.MigrateAsync(Stop);
+        var seats = host.Services.GetRequiredService<MatchSeats>();
+        await Assert.ThrowsAsync<MatchUnavailableException>(() => seats.CreateAsync(
+            new SessionIdentity(Guid.NewGuid(), Guid.NewGuid(), "Missing synthetic user", DateTime.UtcNow.AddHours(1)), Stop));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+        Assert.False(await db.Matches.AnyAsync(Stop));
+        Assert.False(await db.MatchPlayers.AnyAsync(Stop));
+    }
 }

@@ -18,11 +18,11 @@ internal sealed class DuelState(string code, TimeProvider clock)
 
     public bool UpdateRoster(MatchRoster roster)
     {
-        if (Seats.Any(s => !roster.Seats.Any(member => member.UserId == s.UserId))) return false;
+        if (Seats.Any(s => !roster.Seats.Any(member => member.UserId == s.UserId && member.Number == s.Number))) return false;
         foreach (var member in roster.Seats)
         {
             var seat = Seats.Find(s => s.UserId == member.UserId);
-            if (seat is null) Seats.Add(new DuelSeat(Seats.Count + 1, member.UserId, member.Nickname));
+            if (seat is null) Seats.Add(new DuelSeat(member.Number, member.UserId, member.Nickname));
             else seat.Name = member.Nickname;
         }
         return true;

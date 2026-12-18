@@ -7,4 +7,5 @@ public interface ICardService
 {
     Task<List<Card>> SearchAsync(ECardType? type, string? nameLike);
     Task<Card?> GetCardAsync(Guid cardId);
+    Task<int> ImportAsync(IReadOnlyCollection<Card> cards);
 }

@@ -1,10 +1,10 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using YuGiOh_Unrestricted.Hubs;
 using YuGiOh_Unrestricted.Hubs.Runtime;
 using YuGiOh_Unrestricted.Infrastructure.Data;
 using YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
 using YuGiOh_Unrestricted.Infrastructure.Services.Implementations;
-using YuGiOh_Unrestricted.Core.Services;
 using YuGiOh_Unrestricted.Security;
 using YuGiOh_Unrestricted.Infrastructure.Security;
 
@@ -28,8 +28,15 @@ builder.Services.AddControllers();
 builder.Services.AddHttpClient();
 builder.AddGameAuthentication();
 
-builder.Services.AddDbContextFactory<GameDbContext>(opt =>
-    opt.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? "Data Source=game.db"));
+builder.Services.AddDbContextFactory<GameDbContext>((services, opt) =>
+{
+    var configuration = services.GetRequiredService<IConfiguration>();
+    var gameDatabase = new SqliteConnectionStringBuilder(configuration.GetConnectionString("Default") ?? "Data Source=game.db")
+    {
+        ForeignKeys = true
+    };
+    opt.UseSqlite(gameDatabase.ConnectionString);
+});
 
 builder.Services.AddScoped<ICardService, CardService>();
 builder.Services.AddScoped<IDeckService, DeckService>();
@@ -74,12 +81,12 @@ var protectedForms = app.MapGroup("").RequireAuthorization().AddEndpointFilter<F
 protectedForms.MapPost("/decks/create", async (HttpContext context, IDeckService decks) =>
 {
     var userId = SessionIdentity.UserIdFrom(context.User);
-    var existing = await decks.GetUserDecksAsync(userId);
-    if (existing.Count >= DeckRules.MaxDecksPerUser)
-        return Results.LocalRedirect("/decks");
-
-    var deck = await decks.CreateDeckAsync(userId, $"Deck {existing.Count + 1}");
-    return Results.LocalRedirect($"/deckbuilder/{deck.Id}");
+    try
+    {
+        var deck = await decks.CreateDeckAsync(userId);
+        return Results.LocalRedirect($"/deckbuilder/{deck.Id}");
+    }
+    catch (DeckLimitReachedException) { return Results.LocalRedirect("/decks"); }
 });
 
 protectedForms.MapPost("/deckbuilder/{deckId:guid}/add", async (Guid deckId, HttpRequest req, IDeckService decksSvc) =>

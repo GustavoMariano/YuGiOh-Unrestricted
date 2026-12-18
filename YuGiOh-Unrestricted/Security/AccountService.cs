@@ -62,6 +62,10 @@ public sealed class AccountService(
             user.PasswordHash = hasher.HashPassword(user, password);
 
         var now = clock.GetUtcNow().UtcDateTime;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await db.Users.AnyAsync(u => u.Id == user.Id && !u.RequiresPasswordReset &&
+                u.CredentialVersion == user.CredentialVersion, cancellationToken)) return null;
+
         await db.UserSessions.Where(s => s.ExpiresAtUtc <= now).ExecuteDeleteAsync(cancellationToken);
         var session = new UserSession
         {
@@ -73,6 +77,7 @@ public sealed class AccountService(
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -95,7 +100,11 @@ public sealed class AccountService(
         user.RequiresPasswordReset = false;
         user.CredentialVersion = Guid.NewGuid();
         // The version change invalidates all prior tickets, including a login racing with recovery.
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException) { return false; }
     }
 }

@@ -19,7 +19,7 @@ public class CardServiceTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await using var verification = database.CreateContext();
-        var service = new CardService(verification);
+        var service = new CardService(database);
         var found = await service.GetCardAsync(card.Id);
         Assert.NotNull(found);
         Assert.Equal(123, found.CardId);
@@ -46,7 +46,7 @@ public class CardServiceTests
             new Card { Name = "Amber Dragon", Type = ECardType.Monster });
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var results = await new CardService(db).SearchAsync(type, name);
+        var results = await new CardService(database).SearchAsync(type, name);
 
         Assert.Equal(expected.Split('|', StringSplitOptions.RemoveEmptyEntries), results.Select(card => card.Name));
     }

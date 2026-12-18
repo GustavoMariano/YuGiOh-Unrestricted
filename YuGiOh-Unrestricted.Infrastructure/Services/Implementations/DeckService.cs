@@ -6,83 +6,92 @@ using YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
 
 namespace YuGiOh_Unrestricted.Infrastructure.Services.Implementations;
 
-public class DeckService : IDeckService
+public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckService
 {
-    private readonly GameDbContext _db;
-    public DeckService(GameDbContext db) { _db = db; }
-
     public async Task<List<Deck>> GetUserDecksAsync(Guid userId)
     {
-        return await _db.Decks
-            .Include(d => d.Cards).ThenInclude(dc => dc.Card)
+        await using var db = await contexts.CreateDbContextAsync();
+        return await DecksWithCards(db).AsNoTracking()
             .Where(d => d.UserId == userId)
             .OrderBy(d => d.Name)
             .ToListAsync();
     }
 
-    public async Task<Deck> CreateDeckAsync(Guid userId, string name)
+    public async Task<Deck> CreateDeckAsync(Guid userId, string? name = null)
     {
-        var count = await _db.Decks.CountAsync(d => d.UserId == userId);
+        await using var db = await contexts.CreateDbContextAsync();
+        // SQLite's write transaction covers the read and insert across independent connections.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (!await db.Users.AnyAsync(u => u.Id == userId)) throw new DeckUnavailableException();
+        var count = await db.Decks.CountAsync(d => d.UserId == userId);
         if (count >= DeckRules.MaxDecksPerUser)
-            throw new InvalidOperationException("Maximum number of decks reached.");
+            throw new DeckLimitReachedException();
 
-        var d = new Deck { UserId = userId, Name = name };
-        _db.Decks.Add(d);
-        await _db.SaveChangesAsync();
+        var d = new Deck { UserId = userId, Name = name ?? $"Deck {count + 1}" };
+        db.Decks.Add(d);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return d;
     }
 
     public async Task<Deck?> GetDeckAsync(Guid userId, Guid deckId)
     {
-        return await _db.Decks
-            .Include(d => d.Cards).ThenInclude(dc => dc.Card)
-            .FirstOrDefaultAsync(d => d.Id == deckId && d.UserId == userId);
+        await using var db = await contexts.CreateDbContextAsync();
+        return await DecksWithCards(db).AsNoTracking().SingleOrDefaultAsync(d => d.Id == deckId && d.UserId == userId);
     }
 
     public async Task RenameDeckAsync(Guid userId, Guid deckId, string newName)
     {
-        var d = await _db.Decks.FirstOrDefaultAsync(x => x.Id == deckId && x.UserId == userId)
-            ?? throw new DeckUnavailableException();
-        d.Name = newName;
-        await _db.SaveChangesAsync();
+        await using var db = await contexts.CreateDbContextAsync();
+        var changed = await db.Decks.Where(d => d.Id == deckId && d.UserId == userId)
+            .ExecuteUpdateAsync(set => set.SetProperty(d => d.Name, newName));
+        if (changed == 0) throw new DeckUnavailableException();
     }
 
     public async Task<bool> AddCopyAsync(Guid userId, Guid deckId, Guid cardId)
     {
-        var d = await GetDeckAsync(userId, deckId) ?? throw new DeckUnavailableException();
-        if (!DeckRules.CanAddCard(d, cardId) || !await _db.Cards.AnyAsync(c => c.Id == cardId)) return false;
+        await using var db = await contexts.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var d = await db.Decks.Include(d => d.Cards).SingleOrDefaultAsync(d => d.Id == deckId && d.UserId == userId)
+            ?? throw new DeckUnavailableException();
+        if (!DeckRules.CanAddCard(d, cardId) || !await db.Cards.AnyAsync(c => c.Id == cardId)) return false;
 
         var dc = d.Cards.FirstOrDefault(x => x.CardId == cardId);
         if (dc == null)
         {
             dc = new DeckCard { DeckId = deckId, CardId = cardId, Count = 1 };
-            _db.DeckCards.Add(dc);
+            db.DeckCards.Add(dc);
         }
         else
         {
             dc.Count++;
-            _db.DeckCards.Update(dc);
         }
 
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return true;
     }
 
     public async Task RemoveCopyAsync(Guid userId, Guid deckId, Guid cardId)
     {
-        var d = await GetDeckAsync(userId, deckId) ?? throw new DeckUnavailableException();
+        await using var db = await contexts.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var d = await db.Decks.Include(d => d.Cards).SingleOrDefaultAsync(d => d.Id == deckId && d.UserId == userId)
+            ?? throw new DeckUnavailableException();
 
         var dc = d.Cards.FirstOrDefault(x => x.CardId == cardId);
         if (dc == null) return;
 
         dc.Count--;
         if (dc.Count <= 0)
-            _db.DeckCards.Remove(dc);
-        else
-            _db.DeckCards.Update(dc);
+            db.DeckCards.Remove(dc);
 
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
+
+    private static IQueryable<Deck> DecksWithCards(GameDbContext db) => db.Decks.Include(d => d.Cards).ThenInclude(dc => dc.Card);
 }
 
 public sealed class DeckUnavailableException() : InvalidOperationException("Deck not found.");
+public sealed class DeckLimitReachedException() : InvalidOperationException("Maximum number of decks reached.");

@@ -5,7 +5,7 @@ namespace YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
 public interface IDeckService
 {
     Task<List<Deck>> GetUserDecksAsync(Guid userId);
-    Task<Deck> CreateDeckAsync(Guid userId, string name);
+    Task<Deck> CreateDeckAsync(Guid userId, string? name = null);
     Task<Deck?> GetDeckAsync(Guid userId, Guid deckId);
     Task RenameDeckAsync(Guid userId, Guid deckId, string newName);
     Task<bool> AddCopyAsync(Guid userId, Guid deckId, Guid cardId);

@@ -52,7 +52,16 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Cards");
+                    b.HasIndex("CardId")
+                        .IsUnique()
+                        .HasFilter("CardId > 0");
+
+                    b.ToTable("Cards", t =>
+                        {
+                            t.HasCheckConstraint("CK_Cards_CardId", "typeof(CardId) = 'integer' AND CardId BETWEEN 0 AND 2147483647");
+
+                            t.HasCheckConstraint("CK_Cards_Type", "Type IN (0, 1, 2)");
+                        });
                 });
 
             modelBuilder.Entity("YuGiOh_Unrestricted.Core.Models.Deck", b =>
@@ -97,9 +106,13 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
 
                     b.HasIndex("CardId");
 
-                    b.HasIndex("DeckId");
+                    b.HasIndex("DeckId", "CardId")
+                        .IsUnique();
 
-                    b.ToTable("DeckCards");
+                    b.ToTable("DeckCards", t =>
+                        {
+                            t.HasCheckConstraint("CK_DeckCards_Count", "typeof(Count) = 'integer' AND Count BETWEEN 1 AND 2147483647");
+                        });
                 });
 
             modelBuilder.Entity("YuGiOh_Unrestricted.Core.Models.Match", b =>
@@ -117,7 +130,13 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Matches");
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Matches", t =>
+                        {
+                            t.HasCheckConstraint("CK_Matches_Code", "length(Code) = 6 AND length(CAST(Code AS BLOB)) = 6 AND Code NOT GLOB '*[^0-9A-F]*'");
+                        });
                 });
 
             modelBuilder.Entity("YuGiOh_Unrestricted.Core.Models.MatchPlayer", b =>
@@ -133,14 +152,26 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Seat")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("MatchId");
+                    b.HasIndex("UserId");
 
-                    b.ToTable("MatchPlayers");
+                    b.HasIndex("MatchId", "Seat")
+                        .IsUnique();
+
+                    b.HasIndex("MatchId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("MatchPlayers", t =>
+                        {
+                            t.HasCheckConstraint("CK_MatchPlayers_Seat", "Seat IN (1, 2)");
+                        });
                 });
 
             modelBuilder.Entity("YuGiOh_Unrestricted.Core.Models.User", b =>
@@ -169,7 +200,14 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
                     b.HasIndex("Nickname")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", t =>
+                        {
+                            t.HasCheckConstraint("CK_Users_Credential", "RequiresPasswordReset IN (0, 1) AND length(CAST(CredentialVersion AS BLOB)) = 36 AND substr(CredentialVersion, 9, 1) = '-' AND substr(CredentialVersion, 14, 1) = '-' AND substr(CredentialVersion, 19, 1) = '-' AND substr(CredentialVersion, 24, 1) = '-' AND length(replace(CredentialVersion, '-', '')) = 32 AND replace(CredentialVersion, '-', '') NOT GLOB '*[^0-9A-F]*' AND (RequiresPasswordReset = 1 OR CredentialVersion <> '00000000-0000-0000-0000-000000000000')");
+
+                            t.HasCheckConstraint("CK_Users_Id", "length(CAST(Id AS BLOB)) = 36 AND substr(Id, 9, 1) = '-' AND substr(Id, 14, 1) = '-' AND substr(Id, 19, 1) = '-' AND substr(Id, 24, 1) = '-' AND length(replace(Id, '-', '')) = 32 AND replace(Id, '-', '') NOT GLOB '*[^0-9A-F]*' AND Id <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_Users_Nickname", "length(trim(Nickname)) > 0");
+                        });
                 });
 
             modelBuilder.Entity("YuGiOh_Unrestricted.Core.Models.UserSession", b =>
@@ -196,7 +234,14 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("UserSessions");
+                    b.ToTable("UserSessions", t =>
+                        {
+                            t.HasCheckConstraint("CK_UserSessions_CredentialVersion", "length(CAST(CredentialVersion AS BLOB)) = 36 AND substr(CredentialVersion, 9, 1) = '-' AND substr(CredentialVersion, 14, 1) = '-' AND substr(CredentialVersion, 19, 1) = '-' AND substr(CredentialVersion, 24, 1) = '-' AND length(replace(CredentialVersion, '-', '')) = 32 AND replace(CredentialVersion, '-', '') NOT GLOB '*[^0-9A-F]*' AND CredentialVersion <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_UserSessions_Dates", "length(ExpiresAtUtc) = length(CAST(ExpiresAtUtc AS BLOB)) AND strftime('%Y-%m-%d %H:%M:%S', substr(ExpiresAtUtc, 1, 19)) IS substr(ExpiresAtUtc, 1, 19) AND substr(ExpiresAtUtc, 12, 2) < '24' AND (length(ExpiresAtUtc) = 19 OR (length(ExpiresAtUtc) BETWEEN 21 AND 27 AND substr(ExpiresAtUtc, 20, 1) = '.' AND substr(ExpiresAtUtc, 21) NOT GLOB '*[^0-9]*')) AND (RevokedAtUtc IS NULL OR (length(RevokedAtUtc) = length(CAST(RevokedAtUtc AS BLOB)) AND strftime('%Y-%m-%d %H:%M:%S', substr(RevokedAtUtc, 1, 19)) IS substr(RevokedAtUtc, 1, 19) AND substr(RevokedAtUtc, 12, 2) < '24' AND (length(RevokedAtUtc) = 19 OR (length(RevokedAtUtc) BETWEEN 21 AND 27 AND substr(RevokedAtUtc, 20, 1) = '.' AND substr(RevokedAtUtc, 21) NOT GLOB '*[^0-9]*'))))");
+
+                            t.HasCheckConstraint("CK_UserSessions_Id", "length(CAST(Id AS BLOB)) = 36 AND substr(Id, 9, 1) = '-' AND substr(Id, 14, 1) = '-' AND substr(Id, 19, 1) = '-' AND substr(Id, 24, 1) = '-' AND length(replace(Id, '-', '')) = 32 AND replace(Id, '-', '') NOT GLOB '*[^0-9A-F]*' AND Id <> '00000000-0000-0000-0000-000000000000'");
+                        });
                 });
 
             modelBuilder.Entity("YuGiOh_Unrestricted.Core.Models.Deck", b =>
@@ -215,7 +260,7 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
                     b.HasOne("YuGiOh_Unrestricted.Core.Models.Card", "Card")
                         .WithMany()
                         .HasForeignKey("CardId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("YuGiOh_Unrestricted.Core.Models.Deck", "Deck")
@@ -236,6 +281,14 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
                         .HasForeignKey("MatchId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("YuGiOh_Unrestricted.Core.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("YuGiOh_Unrestricted.Core.Models.UserSession", b =>

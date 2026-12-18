@@ -14,7 +14,8 @@ public sealed class LobbyController(MatchSeats seats, SessionStore sessions) : C
     {
         var actor = await sessions.ValidateAsync(User, cancellationToken);
         if (actor is null || string.IsNullOrWhiteSpace(actor.Nickname)) return Unauthorized();
-        return LocalRedirect($"/battle/{await seats.CreateAsync(actor, cancellationToken)}");
+        try { return LocalRedirect($"/battle/{await seats.CreateAsync(actor, cancellationToken)}"); }
+        catch (MatchUnavailableException) { return Conflict("Battle could not be created."); }
     }
 
     [HttpPost("join")]
