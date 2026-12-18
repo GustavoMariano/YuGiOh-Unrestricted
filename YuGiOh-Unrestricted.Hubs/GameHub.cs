@@ -31,10 +31,11 @@ public sealed class GameHub(IMatchRuntime runtime, SessionStore sessions, MatchS
     public async Task<DuelResult> Execute(DuelCommand command)
     {
         var actor = await RequireSessionAsync();
-        if (command is null || !Context.Items.TryGetValue(RoomKey, out var item) || item is not MatchRoster joined)
+        if (!Context.Items.TryGetValue(RoomKey, out var item) || item is not MatchRoster joined)
             throw new HubException("Join an authorized battle first.");
         var room = await FindRoomAsync(joined.Code, actor);
         VerifyBinding(room);
+        if (command is null) throw new HubException("A duel command is required.");
         return await runtime.ExecuteAsync(room, actor.UserId, Context, command);
     }
 

@@ -7,6 +7,7 @@
 @inject SessionStore Sessions
 @inject MatchSeats Seats
 @inject IDeckService DecksSvc
+@using YuGiOh_Unrestricted.Core.Services
 
 <h3>Battle: @Code</h3>
 @if (!string.IsNullOrEmpty(feedback)) { <p role="status">@feedback</p> }
@@ -23,7 +24,7 @@ else if (!view.Started)
     @if (decks.Count == 0) { <p>No decks found. <a href="/decks">Go to Decks</a></p> }
     @foreach (var deck in decks)
     {
-        var total = deck.Cards.Sum(entry => entry.Count);
+        var total = DeckRules.TotalCards(deck);
         <button class="btn" disabled="@(busy || total == 0)" @onclick="() => Send(new(DuelAction.SelectDeck, Reference: deck.Id))">@deck.Name (@total)</button>
     }
     <button class="btn" disabled="@(busy || view.Self.Ready || view.Self.Deck.Length == 0)" @onclick="() => Send(new(DuelAction.Ready))">@(view.Self.Ready ? "Waiting..." : "Ready")</button>
@@ -126,8 +127,14 @@ else
                 <label><input type="checkbox" @bind="defense" /> Place in defense</label>
                 <button class="btn" @onclick="() => placing = true">Confirm &amp; choose slot</button>
                 <button class="btn" disabled="@busy" @onclick="() => Move(view.Self.Seat, ZoneType.Graveyard)">Send to Graveyard</button>
-                <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Flip, Reference: current.Reference, Enabled: !current.FaceDown))">Flip face</button>
-                <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Position, Reference: current.Reference, Enabled: !current.Defense))">Switch position</button>
+                @if (selection.Zone != ZoneType.Deck)
+                {
+                    <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Flip, Reference: current.Reference, Enabled: !current.FaceDown))">Flip face</button>
+                }
+                @if (DuelZones.IsField(selection.Zone))
+                {
+                    <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Position, Reference: current.Reference, Enabled: !current.Defense))">Switch position</button>
+                }
                 @if (selection.Zone == ZoneType.Hand)
                 {
                     <button class="btn" disabled="@busy" @onclick="() => Send(new(DuelAction.Reveal, Reference: current.Reference, Enabled: !current.Published))">Toggle reveal</button>
@@ -303,8 +310,9 @@ else
     private async Task Move(int seat, ZoneType zone, int slot = 0)
     {
         if (selected is not { } card) return;
+        var field = DuelZones.IsField(zone);
         await Send(new(DuelAction.Move, Target: seat, Reference: card.Reference, Zone: zone, Slot: slot,
-            DeckPosition: deckPosition, Enabled: faceDown, Defense: defense));
+            DeckPosition: zone == ZoneType.Deck ? deckPosition : DeckPosition.Top, Enabled: field && faceDown, Defense: field && defense));
         CloseCard();
     }
 

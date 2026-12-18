@@ -40,6 +40,30 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
         return await DecksWithCards(db).AsNoTracking().SingleOrDefaultAsync(d => d.Id == deckId && d.UserId == userId);
     }
 
+    public async Task<Deck?> GetDeckForDuelAsync(Guid userId, Guid deckId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        // One statement captures the owned deck and every composition row, including missing catalog links.
+        var rows = await (from deck in db.Decks.AsNoTracking()
+                          where deck.Id == deckId && deck.UserId == userId
+                          join entry in db.DeckCards on deck.Id equals entry.DeckId into entries
+                          from entry in entries.DefaultIfEmpty()
+                          join card in db.Cards on entry.CardId equals card.Id into catalog
+                          from card in catalog.DefaultIfEmpty()
+                          orderby entry.Id
+                          select new { deck, entry, card })
+            .Take(DeckRules.MaxCards + 1).ToListAsync(cancellationToken);
+        if (rows.Count == 0) return null;
+        var selected = rows[0].deck;
+        foreach (var row in rows)
+        {
+            if (row.entry is null) continue;
+            row.entry.Card = row.card!;
+            selected.Cards.Add(row.entry);
+        }
+        return selected;
+    }
+
     public async Task RenameDeckAsync(Guid userId, Guid deckId, string newName)
     {
         await using var db = await contexts.CreateDbContextAsync();

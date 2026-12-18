@@ -8,10 +8,11 @@ public static class DeckRules
     public const int MaxCopiesPerCard = 3;
     public const int MaxDecksPerUser = 3;
 
+    public static long TotalCards(Deck deck) => deck.Cards.Sum(entry => (long)entry.Count);
+
     public static bool CanAddCard(Deck deck, Guid cardId)
     {
-        var total = deck.Cards.Sum(c => (long)c.Count);
-        if (total >= MaxCards) return false;
+        if (TotalCards(deck) >= MaxCards) return false;
 
         var dc = deck.Cards.FirstOrDefault(c => c.CardId == cardId);
         return dc == null || dc.Count < MaxCopiesPerCard;

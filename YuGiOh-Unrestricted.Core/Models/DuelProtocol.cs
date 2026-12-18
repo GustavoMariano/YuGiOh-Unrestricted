@@ -12,7 +12,7 @@ public enum PermissionStatus { Pending, Approved, Declined, Canceled, Stale }
 public sealed record DuelCommand(
     DuelAction Action, long Sequence = 0, int Target = 0, Guid Reference = default,
     ZoneType Zone = default, int Slot = 0, DeckPosition DeckPosition = default,
-    bool Enabled = false, bool Defense = false, int Delta = 0, Guid[]? Selection = null);
+    bool Enabled = false, bool Defense = false, int Delta = 0, Guid[]? Selection = null, int Quantity = 1);
 
 public sealed record DuelResult(DuelStatus Status, long NextSequence, string Message);
 

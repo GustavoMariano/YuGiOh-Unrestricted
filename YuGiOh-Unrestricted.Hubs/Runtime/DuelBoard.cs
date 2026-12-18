@@ -3,22 +3,35 @@ using YuGiOh_Unrestricted.Core.Models;
 
 namespace YuGiOh_Unrestricted.Hubs.Runtime;
 
-internal sealed class DuelCard(CardDetails details)
+internal readonly record struct DuelReferences(Guid Visible, Guid Hidden)
 {
-    public CardDetails Details { get; } = details;
-    public Guid Reference { get; private set; } = Guid.NewGuid();
-    public Guid HiddenReference { get; private set; } = Guid.NewGuid();
-    public bool FaceDown { get; set; } = true;
-    public bool Defense { get; set; }
-    public bool Revealed { get; set; }
+    public static DuelReferences Create() => new(Guid.NewGuid(), Guid.NewGuid());
+}
 
-    public void RenewReferences()
+internal sealed class DuelCard(Guid catalogId, int originSeat, CardDetails details)
+{
+    public Guid InstanceId { get; } = Guid.NewGuid();
+    public Guid CatalogId { get; } = catalogId;
+    public int OriginSeat { get; } = originSeat;
+    public CardDetails Details { get; } = details;
+    private DuelReferences _references = DuelReferences.Create();
+    public Guid Reference => _references.Visible;
+    public Guid HiddenReference => _references.Hidden;
+    public bool FaceDown { get; private set; } = true;
+    public bool Defense { get; private set; }
+    public bool Revealed { get; private set; }
+
+    public void SetState(bool faceDown, bool defense, bool revealed, DuelReferences references)
     {
-        Reference = Guid.NewGuid();
-        HiddenReference = Guid.NewGuid();
+        FaceDown = faceDown;
+        Defense = defense;
+        Revealed = revealed;
+        _references = references;
     }
 
-    public static DuelCard FromCatalog(Card card) => new(new CardDetails(
+    public void SetReferences(DuelReferences references) => _references = references;
+
+    public static DuelCard FromCatalog(Card card, int originSeat) => new(card.Id, originSeat, new CardDetails(
         card.Name, card.Description, card.ImageUrl, card.Attack, card.Defense, card.Level));
 
     public bool IsPublic(ZoneType zone) => zone switch
@@ -33,54 +46,81 @@ internal sealed class DuelCard(CardDetails details)
     public DuelCardView Project(bool owner, ZoneType zone)
     {
         var publiclyVisible = IsPublic(zone);
-        var field = zone is ZoneType.FieldMonster or ZoneType.FieldMagic or ZoneType.FieldSpellTrap;
+        var field = DuelZones.IsField(zone);
         return new(ReferenceFor(owner, zone), field ? FaceDown : !publiclyVisible, field && Defense,
             publiclyVisible, owner || publiclyVisible ? Details : null);
     }
 }
 
-internal sealed class DuelZone(ZoneType type, int slots = 0)
+internal sealed class DuelZone(ZoneType type)
 {
     public ZoneType Type { get; } = type;
-    public List<DuelCard?> Cards { get; } = new(new DuelCard?[slots]);
+    private List<DuelCard?> _cards = new(new DuelCard?[DuelZones.Slots(type)]);
+    public IReadOnlyList<DuelCard?> Cards => _cards;
     public long Revision { get; private set; }
 
-    public bool CanInsert(int slot) => slots == 0 || (slot >= 0 && slot < slots && Cards[slot] is null);
+    public bool CanInsert(int slot) => DuelZones.IsField(Type)
+        ? slot >= 0 && slot < _cards.Count && _cards[slot] is null
+        : slot == 0;
 
-    public void Remove(DuelCard card)
+    public bool TryMoveTo(DuelCard card, DuelZone destination, int slot, DeckPosition position, bool faceDown, bool defense)
     {
-        if (slots == 0) Cards.Remove(card);
-        else Cards[Cards.IndexOf(card)] = null;
+        var origin = _cards.IndexOf(card);
+        var sameZone = this == destination;
+        if (origin < 0 || !destination.CanInsert(slot) || !Enum.IsDefined(position) ||
+            (!sameZone && destination._cards.Contains(card))) return false;
+
+        var field = DuelZones.IsField(destination.Type);
+        var sizeAfterRemoval = destination._cards.Count - (sameZone && !field ? 1 : 0);
+        var insertion = destination.Type == ZoneType.Deck ? position switch
+        {
+            DeckPosition.Top => 0,
+            DeckPosition.Middle => sizeAfterRemoval / 2,
+            _ => sizeAfterRemoval
+        } : sizeAfterRemoval;
+        var references = DuelReferences.Create();
+        if (!field && !sameZone) destination._cards.EnsureCapacity(sizeAfterRemoval + 1);
+
+        if (DuelZones.IsField(Type)) _cards[origin] = null;
+        else _cards.RemoveAt(origin);
+        if (field) destination._cards[slot] = card;
+        else destination._cards.Insert(insertion, card);
+        if (sameZone && !field) card.SetReferences(references);
+        else card.SetState(destination.Type == ZoneType.Deck || (field && faceDown), field && defense,
+            destination.Type == ZoneType.Graveyard || (field && !faceDown), references);
+        Revision++;
+        if (!sameZone) destination.Revision++;
+        return true;
+    }
+
+    public void LoadDeck(List<DuelCard?> cards)
+    {
+        _cards = cards;
         Revision++;
     }
 
-    public void Insert(DuelCard card, int slot = 0, DeckPosition position = DeckPosition.Bottom)
+    public ShufflePlan PrepareShuffle(Random random)
     {
-        if (slots != 0) Cards[slot] = card;
-        else if (Type == ZoneType.Deck && position != DeckPosition.Bottom)
-            Cards.Insert(position == DeckPosition.Top ? 0 : Cards.Count / 2, card);
-        else Cards.Add(card);
-        Revision++;
+        var cards = _cards.ToArray();
+        random.Shuffle(cards);
+        return new ShufflePlan(this, [.. cards], cards.Select(_ => DuelReferences.Create()).ToArray());
     }
 
-    public void Replace(IEnumerable<DuelCard> cards)
+    internal sealed class ShufflePlan(DuelZone zone, List<DuelCard?> order, DuelReferences[] references)
     {
-        Cards.Clear();
-        Cards.AddRange(cards);
-        Revision++;
+        public void Apply()
+        {
+            for (var i = 0; i < order.Count; i++) order[i]!.SetReferences(references[i]);
+            zone._cards = order;
+            zone.Revision++;
+        }
     }
 
-    public void Shuffle()
+    public void SetCardState(DuelCard card, bool faceDown, bool defense, bool revealed)
     {
-        var cards = Cards.ToArray();
-        Random.Shared.Shuffle(cards);
-        foreach (var card in cards.OfType<DuelCard>()) card.RenewReferences();
-        Cards.Clear();
-        Cards.AddRange(cards);
+        card.SetState(faceDown, defense, revealed, DuelReferences.Create());
         Revision++;
     }
-
-    public void Changed() => Revision++;
 
     public DuelCardView[] ProjectCards(bool owner)
     {
@@ -100,6 +140,7 @@ internal sealed class DuelSeat(int number, Guid userId, string name)
     public HubCallerContext? Connection { get; set; }
     public long NextSequence { get; set; } = 1;
     public int Life { get; set; } = 8000;
+    public Guid? SelectedDeckId { get; set; }
     public bool Ready { get; set; }
     public bool AllowOpponent { get; set; }
     public Dictionary<ZoneType, DuelZone> Zones { get; } = new()
@@ -107,9 +148,9 @@ internal sealed class DuelSeat(int number, Guid userId, string name)
         [ZoneType.Hand] = new(ZoneType.Hand),
         [ZoneType.Deck] = new(ZoneType.Deck),
         [ZoneType.Graveyard] = new(ZoneType.Graveyard),
-        [ZoneType.FieldMonster] = new(ZoneType.FieldMonster, 5),
-        [ZoneType.FieldSpellTrap] = new(ZoneType.FieldSpellTrap, 5),
-        [ZoneType.FieldMagic] = new(ZoneType.FieldMagic, 1)
+        [ZoneType.FieldMonster] = new(ZoneType.FieldMonster),
+        [ZoneType.FieldSpellTrap] = new(ZoneType.FieldSpellTrap),
+        [ZoneType.FieldMagic] = new(ZoneType.FieldMagic)
     };
 
     public DuelPlayerView Project(bool owner) => new(Number, Name, Connection is not null, Life, Ready, AllowOpponent,

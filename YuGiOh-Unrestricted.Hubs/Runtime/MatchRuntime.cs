@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using YuGiOh_Unrestricted.Core.Models;
 using YuGiOh_Unrestricted.Infrastructure.Security;
 using YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
@@ -15,7 +17,7 @@ public interface IMatchRuntime
     Task DetachAsync(Guid roomId, string connectionId);
 }
 
-public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory scopes, TimeProvider clock) : IMatchRuntime
+public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory scopes, TimeProvider clock, ILogger<MatchRuntime> logger) : IMatchRuntime
 {
     private readonly ConcurrentDictionary<Guid, DuelState> _matches = new();
 
@@ -44,9 +46,9 @@ public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory 
         await duel.Gate.WaitAsync(connection.ConnectionAborted);
         try
         {
+            var revision = duel.Revision;
             var seat = await ValidateAsync(duel, room, userId, connection);
             RequireBinding(seat, connection);
-            var revision = duel.Revision;
             await DropInvalidAsync(duel);
             if (duel.Revision != revision) await PublishAsync(duel);
             RequireBinding(seat, connection);
@@ -61,17 +63,25 @@ public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory 
         await duel.Gate.WaitAsync(connection.ConnectionAborted);
         try
         {
+            var revision = duel.Revision;
             var seat = await ValidateAsync(duel, room, userId, connection);
             RequireBinding(seat, connection);
             Deck? deck = null;
-            if (command.Action == DuelAction.SelectDeck && command.Sequence == seat.NextSequence)
+            if (duel.NeedsDeck(seat, command))
             {
                 await using var scope = scopes.CreateAsyncScope();
-                deck = await scope.ServiceProvider.GetRequiredService<IDeckService>().GetDeckAsync(userId, command.Reference);
+                try
+                {
+                    deck = await scope.ServiceProvider.GetRequiredService<IDeckService>()
+                        .GetDeckForDuelAsync(userId, command.Reference, connection.ConnectionAborted);
+                }
+                catch (Exception error) when (error is DbException or FormatException or OverflowException)
+                {
+                    logger.LogWarning("The selected duel deck could not be read ({ErrorType}).", error.GetType().Name);
+                }
             }
 
             // Revalidate both seats before any command, including the requester's session on approval.
-            var revision = duel.Revision;
             await DropInvalidAsync(duel);
             RequireBinding(seat, connection);
             var result = duel.Execute(seat, command, deck);
