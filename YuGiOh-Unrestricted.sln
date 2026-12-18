@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YuGiOh-Unrestricted.Infrast
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YuGiOh-Unrestricted.Hubs", "YuGiOh-Unrestricted.Hubs\YuGiOh-Unrestricted.Hubs.csproj", "{AA38727B-6233-436E-9033-8AC6A92E54FE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YuGiOh-Unrestricted.Tests", "YuGiOh-Unrestricted.Tests\YuGiOh-Unrestricted.Tests.csproj", "{3A603C5C-54C6-4945-91EA-CA6C0B2DFC06}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,6 +35,10 @@ Global
 		{AA38727B-6233-436E-9033-8AC6A92E54FE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{AA38727B-6233-436E-9033-8AC6A92E54FE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{AA38727B-6233-436E-9033-8AC6A92E54FE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3A603C5C-54C6-4945-91EA-CA6C0B2DFC06}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3A603C5C-54C6-4945-91EA-CA6C0B2DFC06}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3A603C5C-54C6-4945-91EA-CA6C0B2DFC06}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3A603C5C-54C6-4945-91EA-CA6C0B2DFC06}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

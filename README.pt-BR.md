@@ -2,7 +2,7 @@
 
 [English](README.md) | [Português](README.pt-BR.md)
 
-**YuGiOh-Unrestricted** é um projeto pessoal de aprendizado que simula um jogo de cartas **Yu-Gi-Oh!** multiplayer utilizando tecnologias .NET 7.  
+**YuGiOh-Unrestricted** é um projeto pessoal de aprendizado que simula um jogo de cartas **Yu-Gi-Oh!** multiplayer utilizando tecnologias .NET 10.
 O projeto foi motivado pela nostalgia do clássico Yu-Gi-Oh! TCG e pela vontade de aprender sobre desenvolvimento de jogos multiplayer na web.  
 Ele fornece uma plataforma interativa para duelos amigáveis e demonstra recursos de jogo em tempo real construídos com Blazor Server, SignalR e EF Core em um contexto divertido e nostálgico.
 
@@ -15,18 +15,40 @@ Eles podem decidir quais gerações de cartas, restrições personalizadas ou re
 
 - **Construtor de Decks** – Crie e personalize seus decks através de uma interface intuitiva. Monte o deck perfeito a partir de uma vasta coleção de cartas e salve-o para o próximo duelo.  
 - **Duelos em Tempo Real** – Desafie outros jogadores em duelos online em tempo real. O estado do jogo é sincronizado instantaneamente entre os jogadores usando SignalR, tornando cada duelo responsivo e autêntico.  
-- **Importação de Cartas via API** – Dados das cartas (nome, tipo, nível, ATK, DEF, etc.) são importados de uma API externa (por exemplo, YGOPRODeck) e **armazenados localmente em um banco SQLite**.  
-  As imagens das cartas, no entanto, **não são armazenadas nem distribuídas** — elas são sempre carregadas dinamicamente através de URLs externos em tempo de execução.  
+- **Importação de Cartas** – Envie `NewCards.json` em `/import-cards` para armazenar os dados das cartas em SQLite. O navegador carrega as imagens a partir dos endereços presentes no arquivo.
 - **Lobby Online** – Um sistema simples de lobby para selecionar decks e iniciar duelos. Os jogadores usam essa interface apenas para se preparar para a partida (não há chat embutido).  
 
 ---
 
 ## Tecnologias Utilizadas
 
-- **.NET 7.0** – Framework principal da solução, com dependências NuGet alinhadas à versão **7.0.9**.  
-- **Blazor Server** – Interface web interativa criada com templates do Blazor Server em .NET 7.0, permitindo páginas dinâmicas em C# e Razor.  
+- **.NET 10 LTS** – ASP.NET Core 10 e C#. Em desenvolvimento, use o SDK 10.0.405 ou uma correção mais recente da mesma faixa.
+- **Blazor Server** – Interface em navegador construída com C# e Razor e circuitos no servidor.
 - **SignalR** – Biblioteca para comunicação em tempo real, responsável por manter a sincronização dos duelos entre os jogadores.  
-- **Entity Framework Core (com SQLite)** – Gerencia a persistência de dados no servidor. O banco de dados SQLite armazena informações sobre cartas (nome, tipo, nível, ATK, DEF), usuários, decks e partidas.  
+- **EF Core 10.0.16 e SQLite** – Armazenam catálogo, contas locais, decks e registros do lobby. O SignalR usa o framework compartilhado do ASP.NET Core no servidor e o cliente .NET 10.0.16 em Battle.
+
+---
+
+## Desenvolvimento local
+
+Instale o [SDK .NET 10.0.405](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), que inclui os runtimes .NET e ASP.NET Core 10.0.16. Um host que apenas executa o binário precisa de uma versão atualizada do ASP.NET Core Runtime 10. Para jogar, basta um navegador moderno.
+
+Na pasta da solução, em PowerShell, provisione um banco **novo**. Escolha outro caminho absoluto se `game.local.db` já existir.
+
+```powershell
+dotnet restore YuGiOh-Unrestricted.sln
+dotnet tool restore
+dotnet build YuGiOh-Unrestricted.sln --no-restore
+$localDatabase = Join-Path $PWD 'YuGiOh-Unrestricted/game.local.db'
+if (Test-Path -LiteralPath $localDatabase) { throw 'Escolha um caminho de banco novo.' }
+$env:ConnectionStrings__Default = "Data Source=$localDatabase"
+dotnet ef database update --project YuGiOh-Unrestricted.Infrastructure --startup-project YuGiOh-Unrestricted --no-build --connection $env:ConnectionStrings__Default
+dotnet run --project YuGiOh-Unrestricted --launch-profile http --no-build
+```
+
+Abra a [aplicação local](http://localhost:5294). No Bash, use `export ConnectionStrings__Default="Data Source=$PWD/YuGiOh-Unrestricted/game.local.db"` e os mesmos comandos `dotnet`, com `"$ConnectionStrings__Default"` em `--connection`. A aplicação inicializa sem aplicar migrations e o catálogo começa vazio. Mantenha bancos e backups fora do Git. Arquivos retirados do rastreamento ainda podem existir no histórico Git.
+
+Execute `dotnet test --solution YuGiOh-Unrestricted.sln` na raiz. A suíte xUnit usa SQLite isolado e um host ASP.NET Core de teste. Proteção de contas, sessões e integridade multiplayer requerem trabalho adicional antes de exposição pública. Consulte o [relatório da Tarefa 01](docs/tarefa-01-modernizacao.md).
 
 ---
 

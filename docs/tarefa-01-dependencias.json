@@ -1,0 +1,2030 @@
+{
+  "commitBase": "2fdbf73099d50c97f51f6705c0ce27aaf08530a2",
+  "sdk": "10.0.405",
+  "comandoInventario": "dotnet list YuGiOh-Unrestricted.sln package --include-transitive --format json --no-restore",
+  "comandoAuditoria": "dotnet list YuGiOh-Unrestricted.sln package --vulnerable --include-transitive --format json --no-restore",
+  "origemAuditoria": "https://api.nuget.org/v3/index.json",
+  "inventarioAnterior": [
+    {
+      "projeto": "YuGiOh-Unrestricted",
+      "framework": "net7.0",
+      "diretas": [
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Client",
+          "versaoSolicitada": "7.0.9",
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore",
+          "versaoSolicitada": "7.0.9",
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Design",
+          "versaoSolicitada": "7.0.9",
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        }
+      ],
+      "transitivas": [
+        {
+          "pacote": "Humanizer.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.14.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Authentication.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Authorization",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Authorization.Policy",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Connections.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Hosting.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Hosting.Server.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Connections",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Connections.Client",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Connections.Common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Extensions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Features",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Routing",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Routing.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Client.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Protocols.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.WebSockets",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.WebUtilities",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Data.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Analyzers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Relational",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Caching.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Caching.Memory",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyInjection",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyInjection.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyModel",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Diagnostics.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Features",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.FileProviders.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Hosting.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.ObjectPool",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.11",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Options",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Primitives",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Net.Http.Headers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Mono.TextTemplating",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.2.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Newtonsoft.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "11.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.bundle_e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.lib.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.provider.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Buffers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.6.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.CodeDom",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.4.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Diagnostics.DiagnosticSource",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.IO.Pipelines",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Memory",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.5.3",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Net.WebSockets.WebSocketProtocol",
+          "versaoSolicitada": null,
+          "versaoResolvida": "5.1.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Reflection.Emit",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.7.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Text.Encodings.Web",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Text.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Threading.Channels",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Core",
+      "framework": "net7.0",
+      "diretas": [],
+      "transitivas": []
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Infrastructure",
+      "framework": "net7.0",
+      "diretas": [
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Core",
+          "versaoSolicitada": "1.2.0",
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore",
+          "versaoSolicitada": "7.0.9",
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Design",
+          "versaoSolicitada": "7.0.9",
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite",
+          "versaoSolicitada": "7.0.9",
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Tools",
+          "versaoSolicitada": "7.0.9",
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        }
+      ],
+      "transitivas": [
+        {
+          "pacote": "Humanizer.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.14.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Authorization",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Connections.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Features",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Protocols.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Data.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Analyzers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Relational",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Caching.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Caching.Memory",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyInjection",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyInjection.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyModel",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Options",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Primitives",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Mono.TextTemplating",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.2.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Newtonsoft.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "11.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.bundle_e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.lib.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.provider.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Buffers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.6.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.CodeDom",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.4.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Diagnostics.DiagnosticSource",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.IO.Pipelines",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Memory",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.5.3",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Reflection.Emit",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.7.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Text.Encodings.Web",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Text.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Threading.Channels",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Hubs",
+      "framework": "net7.0",
+      "diretas": [
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR",
+          "versaoSolicitada": "1.2.0",
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        }
+      ],
+      "transitivas": [
+        {
+          "pacote": "Microsoft.AspNetCore.Authentication.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Authorization",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Authorization.Policy",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Connections.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Hosting.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Hosting.Server.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Connections",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Connections.Common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Extensions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Features",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Routing",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Routing.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Protocols.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.2.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.WebSockets",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.WebUtilities",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Data.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Analyzers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Relational",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.9",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Caching.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Caching.Memory",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyInjection",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyInjection.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyModel",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Diagnostics.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.FileProviders.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Hosting.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.ObjectPool",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.11",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Options",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Primitives",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Net.Http.Headers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.3.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Newtonsoft.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "11.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.bundle_e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.lib.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.provider.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Buffers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.6.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Diagnostics.DiagnosticSource",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.IO.Pipelines",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Memory",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.5.3",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Net.WebSockets.WebSocketProtocol",
+          "versaoSolicitada": null,
+          "versaoResolvida": "5.1.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Reflection.Emit",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.7.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Text.Encodings.Web",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Text.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "7.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Threading.Channels",
+          "versaoSolicitada": null,
+          "versaoResolvida": "8.0.0",
+          "referenciaAutomatica": false
+        }
+      ]
+    }
+  ],
+  "inventarioAtual": [
+    {
+      "projeto": "YuGiOh-Unrestricted",
+      "framework": "net10.0",
+      "diretas": [
+        {
+          "pacote": "Microsoft.AspNetCore.App.Internal.Assets",
+          "versaoSolicitada": "[10.0.16, )",
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": "true"
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Client",
+          "versaoSolicitada": "10.0.16",
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore",
+          "versaoSolicitada": "10.0.16",
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Design",
+          "versaoSolicitada": "10.0.16",
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        }
+      ],
+      "transitivas": [
+        {
+          "pacote": "Humanizer.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.14.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Connections.Client",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Client.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Build.Framework",
+          "versaoSolicitada": null,
+          "versaoResolvida": "18.0.2",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.CodeAnalysis.Analyzers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "3.11.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.CodeAnalysis.Common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "5.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.CodeAnalysis.CSharp",
+          "versaoSolicitada": null,
+          "versaoResolvida": "5.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.CodeAnalysis.CSharp.Workspaces",
+          "versaoSolicitada": null,
+          "versaoResolvida": "5.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.CodeAnalysis.Workspaces.Common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "5.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.CodeAnalysis.Workspaces.MSBuild",
+          "versaoSolicitada": null,
+          "versaoResolvida": "5.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Data.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Analyzers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Relational",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyModel",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.VisualStudio.SolutionPersistence",
+          "versaoSolicitada": null,
+          "versaoResolvida": "1.0.52",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Mono.TextTemplating",
+          "versaoSolicitada": null,
+          "versaoResolvida": "3.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Newtonsoft.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "13.0.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.bundle_e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.lib.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.provider.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.CodeDom",
+          "versaoSolicitada": null,
+          "versaoResolvida": "6.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Composition",
+          "versaoSolicitada": null,
+          "versaoResolvida": "9.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Composition.AttributedModel",
+          "versaoSolicitada": null,
+          "versaoResolvida": "9.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Composition.Convention",
+          "versaoSolicitada": null,
+          "versaoResolvida": "9.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Composition.Hosting",
+          "versaoSolicitada": null,
+          "versaoResolvida": "9.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Composition.Runtime",
+          "versaoSolicitada": null,
+          "versaoResolvida": "9.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Composition.TypedParts",
+          "versaoSolicitada": null,
+          "versaoResolvida": "9.0.0",
+          "referenciaAutomatica": false
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Core",
+      "framework": "net10.0",
+      "diretas": [],
+      "transitivas": []
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Infrastructure",
+      "framework": "net10.0",
+      "diretas": [
+        {
+          "pacote": "Microsoft.EntityFrameworkCore",
+          "versaoSolicitada": "10.0.16",
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite",
+          "versaoSolicitada": "10.0.16",
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        }
+      ],
+      "transitivas": [
+        {
+          "pacote": "Microsoft.Data.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Analyzers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Relational",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Caching.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Caching.Memory",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyInjection",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyInjection.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyModel",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Options",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Primitives",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.bundle_e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.lib.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.provider.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Hubs",
+      "framework": "net10.0",
+      "diretas": [],
+      "transitivas": [
+        {
+          "pacote": "Microsoft.Data.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Analyzers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Relational",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyModel",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.bundle_e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.lib.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.provider.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Tests",
+      "framework": "net10.0",
+      "diretas": [
+        {
+          "pacote": "Microsoft.AspNetCore.Mvc.Testing",
+          "versaoSolicitada": "10.0.16",
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "xunit.v3",
+          "versaoSolicitada": "4.0.4",
+          "versaoResolvida": "4.0.4",
+          "referenciaAutomatica": false
+        }
+      ],
+      "transitivas": [
+        {
+          "pacote": "Microsoft.ApplicationInsights",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.23.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Connections.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Connections.Client",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.Http.Connections.Common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Client",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Client.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.SignalR.Protocols.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.AspNetCore.TestHost",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Bcl.AsyncInterfaces",
+          "versaoSolicitada": null,
+          "versaoResolvida": "6.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Data.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Analyzers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Relational",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.EntityFrameworkCore.Sqlite.Core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Caching.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Caching.Memory",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.Binder",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.CommandLine",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.EnvironmentVariables",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.FileExtensions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.Json",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Configuration.UserSecrets",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyInjection",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyInjection.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.DependencyModel",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Diagnostics",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Diagnostics.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Features",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.FileProviders.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.FileProviders.Physical",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.FileSystemGlobbing",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Hosting",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Hosting.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging.Configuration",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging.Console",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging.Debug",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging.EventLog",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Logging.EventSource",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Options",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Options.ConfigurationExtensions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Extensions.Primitives",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Testing.Extensions.Telemetry",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.5.3",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Testing.Extensions.TrxReport.Abstractions",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.5.3",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Testing.Platform",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.5.3",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Testing.Platform.MSBuild",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.5.3",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "Microsoft.Win32.Registry",
+          "versaoSolicitada": null,
+          "versaoResolvida": "5.0.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.bundle_e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.lib.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "SQLitePCLRaw.provider.e_sqlite3",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.1.14",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Diagnostics.EventLog",
+          "versaoSolicitada": null,
+          "versaoResolvida": "10.0.16",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "System.Security.AccessControl",
+          "versaoSolicitada": null,
+          "versaoResolvida": "6.0.1",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "xunit.analyzers",
+          "versaoSolicitada": null,
+          "versaoResolvida": "2.4.0",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "xunit.v3.assert",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.0.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "xunit.v3.common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.0.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "xunit.v3.core.mtp-v2",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.0.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "xunit.v3.extensibility.core",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.0.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "xunit.v3.mtp-v2",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.0.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "xunit.v3.runner.common",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.0.4",
+          "referenciaAutomatica": false
+        },
+        {
+          "pacote": "xunit.v3.runner.inproc.console",
+          "versaoSolicitada": null,
+          "versaoResolvida": "4.0.4",
+          "referenciaAutomatica": false
+        }
+      ]
+    }
+  ],
+  "advisoriesAnteriores": [
+    {
+      "projeto": "YuGiOh-Unrestricted",
+      "pacote": "Microsoft.AspNetCore.Http.Connections",
+      "versao": "1.2.0",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-67wp-ghc2-fw2g"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted",
+      "pacote": "Microsoft.AspNetCore.WebUtilities",
+      "versao": "2.3.0",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "Moderate",
+          "url": "https://github.com/advisories/GHSA-6527-9fp8-r4x6"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted",
+      "pacote": "Newtonsoft.Json",
+      "versao": "11.0.2",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-5crp-9r3c-p9vr"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted",
+      "pacote": "SQLitePCLRaw.lib.e_sqlite3",
+      "versao": "2.1.4",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-2m69-gcr7-jv3q"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted",
+      "pacote": "System.Text.Json",
+      "versao": "7.0.0",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-hh2w-p6rv-4g7w"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Infrastructure",
+      "pacote": "Newtonsoft.Json",
+      "versao": "11.0.2",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-5crp-9r3c-p9vr"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Infrastructure",
+      "pacote": "SQLitePCLRaw.lib.e_sqlite3",
+      "versao": "2.1.4",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-2m69-gcr7-jv3q"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Infrastructure",
+      "pacote": "System.Text.Json",
+      "versao": "7.0.0",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-hh2w-p6rv-4g7w"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Hubs",
+      "pacote": "Microsoft.AspNetCore.Http.Connections",
+      "versao": "1.2.0",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-67wp-ghc2-fw2g"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Hubs",
+      "pacote": "Microsoft.AspNetCore.WebUtilities",
+      "versao": "2.3.0",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "Moderate",
+          "url": "https://github.com/advisories/GHSA-6527-9fp8-r4x6"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Hubs",
+      "pacote": "Newtonsoft.Json",
+      "versao": "11.0.2",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-5crp-9r3c-p9vr"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Hubs",
+      "pacote": "SQLitePCLRaw.lib.e_sqlite3",
+      "versao": "2.1.4",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-2m69-gcr7-jv3q"
+        }
+      ]
+    },
+    {
+      "projeto": "YuGiOh-Unrestricted.Hubs",
+      "pacote": "System.Text.Json",
+      "versao": "7.0.0",
+      "tipo": "transitiva",
+      "avisos": [
+        {
+          "severidade": "High",
+          "url": "https://github.com/advisories/GHSA-hh2w-p6rv-4g7w"
+        }
+      ]
+    }
+  ],
+  "advisoriesAtuais": [],
+  "problemasConsulta": [],
+  "notas": [
+    "O inventário classifica referências do SDK ou de projeto como diretas quando a CLI assim as retorna. O shared framework não é um pacote NuGet.",
+    "A auditoria cobre pacotes restaurados. A ferramenta local dotnet-ef é registrada à parte no manifesto .config/dotnet-tools.json."
+  ]
+}

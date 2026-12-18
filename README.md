@@ -2,7 +2,7 @@
 
 [English](README.md) | [Português](README.pt-BR.md)
 
-**YuGiOh-Unrestricted** is a personal learning project that simulates a multiplayer **Yu-Gi-Oh!** card game using .NET 7 web technologies.  
+**YuGiOh-Unrestricted** is a personal learning project that simulates a multiplayer **Yu-Gi-Oh!** card game using .NET 10 web technologies.
 The project is driven by nostalgia for the classic Yu-Gi-Oh! TCG and a desire to learn multiplayer game development.  
 It provides an interactive platform for friendly duels and showcases real-time gameplay features built with Blazor Server, SignalR, and EF Core in a fun, nostalgic context.
 
@@ -15,18 +15,38 @@ They can decide which generations of cards, custom restrictions, or house rules 
 
 - **Deck Builder** – Build and customize your own decks through a user-friendly web interface. Create the perfect deck from a vast card pool and save it for your next duel.  
 - **Real-Time Duels** – Challenge other players in live duels with real-time gameplay. Game state is synchronized instantly between players using SignalR, making each duel feel responsive and authentic.  
-- **Card Import via API** – Card data (name, type, level, ATK, DEF, etc.) is imported through an external API (e.g. YGOPRODeck) and **stored locally in the SQLite database**.  
-  Card images, however, are **not stored or distributed** — they are always loaded dynamically via external URLs at runtime.  
+- **Card Import** – Upload `NewCards.json` at `/import-cards` to store card data in SQLite. The browser loads card artwork from the image URLs in that file.
 - **Online Lobby** – A simple lobby system to select decks and start duels. Players use this interface only to prepare for matches (no built-in chat or communication).  
 
 ---
 
 ## Technologies Used
 
-- **.NET 7.0** – Core framework for the entire solution, with NuGet dependencies aligned to version **7.0.9**.  
-- **Blazor Server** – Interactive front-end UI created using Blazor Server templates in .NET 7.0, allowing rich dynamic web pages using C# and Razor.  
+- **.NET 10 LTS** – ASP.NET Core 10 and C#. Development uses SDK 10.0.405 or a newer patch in the same feature band.
+- **Blazor Server** – Browser UI built with C# and Razor using server-side circuits.
 - **SignalR** – Real-time communication library for handling live duel interactions (sends game updates instantly to all players, enabling synchronized gameplay).  
-- **Entity Framework Core (with SQLite)** – Handles server-side data persistence. A lightweight SQLite database is used to store card information (names, types, levels, ATK, DEF), user data, decks, and matches.  
+- **EF Core 10.0.16 and SQLite** – Store the catalogue, local accounts, decks and lobby records. SignalR uses the ASP.NET Core shared framework on the server and the 10.0.16 .NET client package in Battle.
+
+## Local development
+
+Install the [.NET 10 SDK 10.0.405](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), which includes the .NET and ASP.NET Core 10.0.16 runtimes. A host running only the compiled app needs a serviced ASP.NET Core 10 runtime. Players need a modern browser.
+
+Run these PowerShell commands from the solution directory to provision a **new** database. Choose a different absolute path if `game.local.db` already exists.
+
+```powershell
+dotnet restore YuGiOh-Unrestricted.sln
+dotnet tool restore
+dotnet build YuGiOh-Unrestricted.sln --no-restore
+$localDatabase = Join-Path $PWD 'YuGiOh-Unrestricted/game.local.db'
+if (Test-Path -LiteralPath $localDatabase) { throw 'Choose a new database path.' }
+$env:ConnectionStrings__Default = "Data Source=$localDatabase"
+dotnet ef database update --project YuGiOh-Unrestricted.Infrastructure --startup-project YuGiOh-Unrestricted --no-build --connection $env:ConnectionStrings__Default
+dotnet run --project YuGiOh-Unrestricted --launch-profile http --no-build
+```
+
+Open [the local site](http://localhost:5294). From Bash, set `export ConnectionStrings__Default="Data Source=$PWD/YuGiOh-Unrestricted/game.local.db"` and use the same `dotnet` commands with `"$ConnectionStrings__Default"` as the connection argument. The server starts without applying migrations. The catalogue starts empty. Keep local databases and backups out of Git. Previously tracked databases can still be present in Git history.
+
+Run `dotnet test --solution YuGiOh-Unrestricted.sln` from the root. The xUnit suite uses isolated SQLite and an ASP.NET Core test host. Account/session protections and multiplayer integrity require further work before public deployment. See the [Task 01 report](docs/tarefa-01-modernizacao.md).
 
 ---
 

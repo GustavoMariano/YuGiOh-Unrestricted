@@ -30,6 +30,7 @@ var app = builder.Build();
 app.UseStaticFiles();
 app.UseRouting();
 
+app.MapStaticAssets();
 app.MapControllers();
 app.MapBlazorHub();
 app.MapHub<GameHub>("/gamehub");
@@ -270,6 +271,8 @@ app.MapGet("/auth/me", (HttpRequest req) =>
 app.MapFallbackToPage("/_Host");
 
 app.Run();
+
+public partial class Program { }
 
 public class AppState
 {

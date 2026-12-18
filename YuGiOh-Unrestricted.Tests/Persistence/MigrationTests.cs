@@ -1,0 +1,126 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using YuGiOh_Unrestricted.Core.Models;
+
+namespace YuGiOh_Unrestricted.Tests.Persistence;
+
+public class MigrationTests
+{
+    private static readonly string[] OriginalMigrations =
+    [
+        "20250917030958_InitialCreate",
+        "20250917045738_AddCardIdToCards",
+        "20250919044930_AddMatches",
+        "20250919045529_AddMatchPlayers"
+    ];
+
+    [Fact]
+    public async Task EmptyDatabase_AppliesOriginalMigrationsAndPersistsRelationships()
+    {
+        await using var database = new SqliteTestDatabase();
+        await using var db = database.CreateContext();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        Assert.False(db.Database.HasPendingModelChanges());
+        await db.Database.MigrateAsync(cancellationToken);
+        Assert.Equal(OriginalMigrations, await db.Database.GetAppliedMigrationsAsync(cancellationToken));
+
+        var user = new User { Nickname = "Synthetic" };
+        var card = new Card { CardId = 42, Name = "Test card" };
+        var deck = new Deck { User = user, Name = "Test deck", Cards = [new DeckCard { Card = card, Count = 2 }] };
+        var match = new Match { Code = "TEST01", Players = [new MatchPlayer { UserId = user.Id, Nickname = user.Nickname }] };
+        db.AddRange(deck, match);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await using var verification = database.CreateContext();
+        var savedDeck = await verification.Decks.Include(d => d.User).Include(d => d.Cards)
+            .ThenInclude(c => c.Card).SingleAsync(cancellationToken);
+        var savedMatch = await verification.Matches.Include(m => m.Players).SingleAsync(cancellationToken);
+        Assert.Equal(user.Id, savedDeck.User.Id);
+        var savedCopy = Assert.Single(savedDeck.Cards);
+        Assert.Equal(card.Id, savedCopy.Card.Id);
+        Assert.Equal(2, savedCopy.Count);
+        var savedParticipant = Assert.Single(savedMatch.Players);
+        Assert.Equal(match.Id, savedParticipant.MatchId);
+        Assert.Equal(user.Id, savedParticipant.UserId);
+    }
+
+    [Fact]
+    public async Task PreviousSchema_PreservesRowsAndUpdatesMigrationHistory()
+    {
+        await using var database = new SqliteTestDatabase();
+        await using var db = database.CreateContext();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await db.GetService<IMigrator>().MigrateAsync(OriginalMigrations[2], cancellationToken);
+        var user = new User { Nickname = "Existing synthetic user" };
+        var card = new Card { CardId = 43, Name = "Existing card" };
+        var deck = new Deck { User = user, Cards = [new DeckCard { Card = card, Count = 3 }] };
+        var match = new Match { Code = "OLD001" };
+        db.AddRange(deck, match);
+        await db.SaveChangesAsync(cancellationToken);
+        var participantId = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO MacthcPlayers (Id, MatchId, UserId, Nickname) VALUES ({participantId}, {match.Id}, {user.Id}, {user.Nickname})",
+            cancellationToken);
+
+        await db.Database.MigrateAsync(cancellationToken);
+
+        Assert.Equal(OriginalMigrations, await db.Database.GetAppliedMigrationsAsync(cancellationToken));
+        await using var verification = database.CreateContext();
+        var participant = await verification.MatchPlayers.SingleAsync(cancellationToken);
+        Assert.Equal(participantId, participant.Id);
+        Assert.Equal(match.Id, participant.MatchId);
+        Assert.Equal(user.Id, participant.UserId);
+        Assert.Equal(user.Nickname, participant.Nickname);
+        var entry = await verification.DeckCards.Include(c => c.Card).SingleAsync(cancellationToken);
+        Assert.Equal(card.Id, entry.Card.Id);
+        Assert.Equal(3, entry.Count);
+        Assert.Equal(user.Nickname, (await verification.Users.SingleAsync(cancellationToken)).Nickname);
+    }
+
+    [Fact]
+    public async Task Sqlite_RejectsDuplicateNicknamesAndOrphanParticipants()
+    {
+        await using var database = new SqliteTestDatabase();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using (var db = database.CreateContext())
+        {
+            await db.Database.MigrateAsync(cancellationToken);
+            db.Users.Add(new User { Nickname = "Unique synthetic user" });
+            await db.SaveChangesAsync(cancellationToken);
+            db.Users.Add(new User { Nickname = "Unique synthetic user" });
+            await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(cancellationToken));
+        }
+
+        await using var verification = database.CreateContext();
+        verification.MatchPlayers.Add(new MatchPlayer { MatchId = Guid.NewGuid(), Nickname = "Orphan" });
+        await Assert.ThrowsAsync<DbUpdateException>(() => verification.SaveChangesAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task Sqlite_CascadesDeletesAcrossExistingForeignKeys()
+    {
+        await using var database = new SqliteTestDatabase();
+        await using var db = database.CreateContext();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await db.Database.MigrateAsync(cancellationToken);
+        var user = new User { Nickname = "Synthetic cascade" };
+        var firstCard = new Card { Name = "First" };
+        var secondCard = new Card { Name = "Second" };
+        var deck = new Deck { User = user, Cards = [new DeckCard { Card = firstCard }, new DeckCard { Card = secondCard }] };
+        var match = new Match { Code = "DELETE", Players = [new MatchPlayer { UserId = user.Id }] };
+        db.AddRange(deck, match);
+        await db.SaveChangesAsync(cancellationToken);
+        db.ChangeTracker.Clear();
+
+        await db.Cards.Where(c => c.Id == firstCard.Id).ExecuteDeleteAsync(cancellationToken);
+        Assert.Equal(secondCard.Id, (await db.DeckCards.SingleAsync(cancellationToken)).CardId);
+        await db.Users.Where(u => u.Id == user.Id).ExecuteDeleteAsync(cancellationToken);
+        await db.Matches.Where(m => m.Id == match.Id).ExecuteDeleteAsync(cancellationToken);
+
+        Assert.Empty(await db.Decks.ToListAsync(cancellationToken));
+        Assert.Empty(await db.DeckCards.ToListAsync(cancellationToken));
+        Assert.Empty(await db.MatchPlayers.ToListAsync(cancellationToken));
+        Assert.Equal(secondCard.Id, (await db.Cards.SingleAsync(cancellationToken)).Id);
+    }
+}

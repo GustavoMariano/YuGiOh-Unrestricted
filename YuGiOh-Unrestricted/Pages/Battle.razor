@@ -34,6 +34,7 @@
 @if (match is not null && !match.Started)
 {
     var self = match.GetByConn(connectionId ?? "");
+    var canReady = self is { IsReady: false, Deck.Count: > 0 };
 
     <hr />
     <h4>Select your deck</h4>
@@ -61,7 +62,7 @@
         <div style="margin-top:8px;">
             <form method="post" target="silent" action="@($"/battle/{Code}/ready")">
                 <input type="hidden" name="userId" value="@App.UserId" />
-                <button type="submit" class="btn" disabled="@(self == null || ((self?.Deck.Count ?? 0) < 1) || self.IsReady)">@((self?.IsReady ?? false) ? "Waiting..." : "Ready")</button>
+                <button type="submit" class="btn" disabled="@(!canReady)">@((self?.IsReady ?? false) ? "Waiting..." : "Ready")</button>
             </form>
         </div>
         <div class="ready-hint">

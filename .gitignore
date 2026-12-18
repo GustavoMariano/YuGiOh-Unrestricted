@@ -361,3 +361,18 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Local SQLite databases, journals and backups. Keep migrations in Git.
+*.db
+*.db-*
+*.db.bak
+*.db.backup
+*.sqlite
+*.sqlite-*
+*.sqlite.bak
+*.sqlite.backup
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.bak
+*.sqlite3.backup
+[Tt]est[Rr]esults/
