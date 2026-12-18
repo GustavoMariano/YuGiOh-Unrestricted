@@ -1,0 +1,5 @@
+<input type="hidden" name="__RequestVerificationToken" value="@Token" />
+
+@code {
+    [CascadingParameter(Name = "FormVerificationToken")] public string? Token { get; set; }
+}

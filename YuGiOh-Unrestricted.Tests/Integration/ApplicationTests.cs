@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Data.Sqlite;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -22,11 +23,11 @@ public class ApplicationTests : IClassFixture<ApplicationTests.TestHost>
     [InlineData("/", "Welcome to")]
     [InlineData("/login", "name=\"password\"")]
     [InlineData("/lobby", "You need to login")]
-    [InlineData("/decks", "Your Decks")]
-    [InlineData("/import-cards", "Import Cards")]
+    [InlineData("/decks", "You need to login")]
+    [InlineData("/import-cards", "You need to login")]
     public async Task PublicPages_RenderExistingRazorContent(string route, string expectedContent)
     {
-        using var client = _host.CreateClient();
+        using var client = _host.CreateHttpsClient();
 
         using var response = await client.GetAsync(route, TestContext.Current.CancellationToken);
 
@@ -39,7 +40,7 @@ public class ApplicationTests : IClassFixture<ApplicationTests.TestHost>
     [Fact]
     public async Task BlazorBootstrap_IsServedAtThePathUsedByTheHostPage()
     {
-        using var client = _host.CreateClient();
+        using var client = _host.CreateHttpsClient();
 
         using var response = await client.GetAsync("/_framework/blazor.server.js", TestContext.Current.CancellationToken);
 
@@ -57,24 +58,25 @@ public class ApplicationTests : IClassFixture<ApplicationTests.TestHost>
         Assert.NotNull(services.GetRequiredService<IMatchRuntime>());
         var context = services.GetRequiredService<GameDbContext>();
         Assert.True(context.Database.IsSqlite());
-        Assert.Equal(SqliteTestDatabase.ConnectionString, context.Database.GetConnectionString());
+        Assert.Equal(_host.ConnectionString, context.Database.GetConnectionString());
         var cancellationToken = TestContext.Current.CancellationToken;
         await context.Database.OpenConnectionAsync(cancellationToken);
-        await context.Database.MigrateAsync(cancellationToken);
+        await _host.MigrateAsync(cancellationToken);
         Assert.Empty(await services.GetRequiredService<ICardService>().SearchAsync(null, null));
     }
 
     [Theory]
-    [InlineData("/_blazor/negotiate?negotiateVersion=1")]
-    [InlineData("/gamehub/negotiate?negotiateVersion=1")]
-    public async Task SignalR_OffersWebSocketTransport(string endpoint)
+    [InlineData("/_blazor/negotiate?negotiateVersion=1", true)]
+    [InlineData("/gamehub/negotiate?negotiateVersion=1", false)]
+    public async Task SignalR_BlazorOffersTransportAndGameHubRequiresAuthentication(string endpoint, bool publicEndpoint)
     {
-        using var client = _host.CreateClient();
+        using var client = _host.CreateHttpsClient();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var response = await client.PostAsync(endpoint, null, cancellationToken);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(publicEndpoint ? HttpStatusCode.OK : HttpStatusCode.Unauthorized, response.StatusCode);
+        if (!publicEndpoint) return;
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         Assert.Contains(payload.RootElement.GetProperty("availableTransports").EnumerateArray(),
             transport => transport.GetProperty("transport").GetString() == "WebSockets");
@@ -82,12 +84,40 @@ public class ApplicationTests : IClassFixture<ApplicationTests.TestHost>
 
     public sealed class TestHost : WebApplicationFactory<Program>
     {
+        private readonly string _path = Path.Combine(Path.GetTempPath(), $"ygo-tests-{Guid.NewGuid():N}.sqlite");
+        public int AttemptsPerOrigin { get; init; } = 10;
+        public string ConnectionString => new SqliteConnectionStringBuilder
+        {
+            DataSource = _path, ForeignKeys = true, Pooling = false
+        }.ToString();
+
+        public HttpClient CreateHttpsClient() => CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false
+        });
+
+        public async Task MigrateAsync(CancellationToken cancellationToken)
+        {
+            await using var scope = Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<GameDbContext>().Database.MigrateAsync(cancellationToken);
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            File.Delete(_path);
+        }
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
             builder.UseStaticWebAssets();
             builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["ConnectionStrings:Default"] = SqliteTestDatabase.ConnectionString }));
+                new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:Default"] = ConnectionString,
+                    ["Authentication:AttemptsPerOrigin"] = AttemptsPerOrigin.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                }));
         }
     }
 }

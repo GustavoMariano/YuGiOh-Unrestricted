@@ -1,12 +1,15 @@
-﻿@page "/battle/{Code?}"
+@page "/battle/{Code?}"
 @page "/battle"
+@attribute [Authorize]
 @using System
 @using System.Collections.Generic
 @using System.Linq
 @using Microsoft.AspNetCore.SignalR.Client
 @using YuGiOh_Unrestricted.Core.Models
 @inject NavigationManager Nav
-@inject AppState App
+@implements IAsyncDisposable
+@inject AuthenticationStateProvider Authentication
+@inject GameCredential Credentials
 @inject IDeckService DecksSvc
 
 <h3>Battle: @Code</h3>
@@ -27,7 +30,7 @@
 @if (match is null)
 {
     <div class="join-container">
-        <p>Waiting for server...</p>
+        <p>@(connectionUnavailable ? "Unable to connect to the game server." : "Waiting for server...")</p>
     </div>
 }
 
@@ -53,15 +56,15 @@
             @foreach (var d in deckOptions)
             {
                 <form method="post" target="silent" action="@($"/battle/{Code}/select-deck")">
+                    <FormToken />
                     <input type="hidden" name="deckId" value="@d.Id" />
-                    <input type="hidden" name="userId" value="@App.UserId" />
                     <button type="submit" class="btn @((self?.IsReady ?? false) || d.Total < 1 ? "disabled" : null)">@d.Name (@d.Total)</button>
                 </form>
             }
         </div>
         <div style="margin-top:8px;">
             <form method="post" target="silent" action="@($"/battle/{Code}/ready")">
-                <input type="hidden" name="userId" value="@App.UserId" />
+                <FormToken />
                 <button type="submit" class="btn" disabled="@(!canReady)">@((self?.IsReady ?? false) ? "Waiting..." : "Ready")</button>
             </form>
         </div>
@@ -127,6 +130,7 @@
                             @if (isPlacing)
                             {
                                 <form method="post" action="@($"/battle/{Code}/move")">
+                                    <FormToken />
                                     <input type="hidden" name="cardId" value="@placeCardId" />
                                     <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
                                     <input type="hidden" name="targetUserId" value="@oppUserId" />
@@ -174,6 +178,7 @@
                             @if (isPlacing)
                             {
                                 <form method="post" action="@($"/battle/{Code}/move")">
+                                    <FormToken />
                                     <input type="hidden" name="cardId" value="@placeCardId" />
                                     <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
                                     <input type="hidden" name="targetUserId" value="@oppUserId" />
@@ -210,6 +215,7 @@
                         @if (isPlacing)
                         {
                             <form method="post" action="@($"/battle/{Code}/move")">
+                                <FormToken />
                                 <input type="hidden" name="cardId" value="@placeCardId" />
                                 <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
                                 <input type="hidden" name="targetUserId" value="@oppUserId" />
@@ -253,9 +259,11 @@
         <div class="center-controls">
             <div class="center-buttons">
                 <form method="post" target="silent" action="@($"/battle/{Code}/coin-shared")" style="display:inline-block; margin-right:8px;">
+                    <FormToken />
                     <button type="submit" class="btn">Coin</button>
                 </form>
                 <form method="post" target="silent" action="@($"/battle/{Code}/dice-shared")" style="display:inline-block;">
+                    <FormToken />
                     <button type="submit" class="btn">Dice</button>
                 </form>
             </div>
@@ -271,6 +279,7 @@
                 <div class="player-info me">
                     <strong>@self.Name</strong>
                     <form method="post" target="silent" action="@($"/battle/{Code}/lp")" style="display:inline-flex; gap:6px; align-items:center; margin-left:8px;">
+                        <FormToken />
                         <input type="hidden" name="targetUserId" value="@selfUserId" />
                         <input type="number" name="delta" step="1" value="0" style="width:90px;" />
                         <button type="submit" class="btn">Apply</button>
@@ -283,6 +292,7 @@
                         @if (isPlacing)
                         {
                             <form method="post" action="@($"/battle/{Code}/move")">
+                                <FormToken />
                                 <input type="hidden" name="cardId" value="@placeCardId" />
                                 <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
                                 <input type="hidden" name="targetUserId" value="@selfUserId" />
@@ -318,6 +328,7 @@
                             @if (isPlacing)
                             {
                                 <form method="post" action="@($"/battle/{Code}/move")">
+                                    <FormToken />
                                     <input type="hidden" name="cardId" value="@placeCardId" />
                                     <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
                                     <input type="hidden" name="targetUserId" value="@selfUserId" />
@@ -357,6 +368,7 @@
                             @if (isPlacing)
                             {
                                 <form method="post" action="@($"/battle/{Code}/move")">
+                                    <FormToken />
                                     <input type="hidden" name="cardId" value="@placeCardId" />
                                     <input type="hidden" name="ownerUserId" value="@ownerForPlace" />
                                     <input type="hidden" name="targetUserId" value="@selfUserId" />
@@ -388,11 +400,11 @@
                         </form>
                         <div class="draw-box">
                             <form method="post" target="silent" action="@($"/battle/{Code}/draw")">
-                                <input type="hidden" name="userId" value="@App.UserId" />
+                                <FormToken />
                                 <button type="submit" class="btn">Draw 1</button>
                             </form>
                             <form method="post" target="silent" action="@($"/battle/{Code}/shuffle")">
-                                <input type="hidden" name="userId" value="@App.UserId" />
+                                <FormToken />
                                 <button type="submit" class="btn">Shuffle</button>
                             </form>
                         </div>
@@ -519,6 +531,7 @@
                 </form>
 
                 <form method="post" action="@($"/battle/{Code}/move")" class="opt-full">
+                    <FormToken />
                     <input type="hidden" name="cardId" value="@selected.Id" />
                     <input type="hidden" name="ownerUserId" value="@GetOwnerUserId(selected.Id)" />
                     <input type="hidden" name="targetUserId" value="@selfUserId" />
@@ -530,6 +543,7 @@
                 </form>
 
                 <form method="post" action="@($"/battle/{Code}/facedown")">
+                    <FormToken />
                     <input type="hidden" name="cardId" value="@selected.Id" />
                     <input type="hidden" name="ownerUserId" value="@GetOwnerUserId(selected.Id)" />
                     <input type="hidden" name="faceDown" value="@((!selected.IsFaceDown).ToString().ToLower())" />
@@ -539,6 +553,7 @@
                 </form>
 
                 <form method="post" action="@($"/battle/{Code}/defense")">
+                    <FormToken />
                     <input type="hidden" name="cardId" value="@selected.Id" />
                     <input type="hidden" name="ownerUserId" value="@GetOwnerUserId(selected.Id)" />
                     <input type="hidden" name="defense" value="@((!selected.IsDefense).ToString().ToLower())" />
@@ -547,6 +562,7 @@
                 </form>
 
                 <form method="post" action="@($"/battle/{Code}/move")">
+                    <FormToken />
                     <input type="hidden" name="cardId" value="@selected.Id" />
                     <input type="hidden" name="ownerUserId" value="@GetOwnerUserId(selected.Id)" />
                     <input type="hidden" name="targetUserId" value="@selfUserId" />
@@ -560,6 +576,7 @@
                 @if (oppUserId != Guid.Empty)
                 {
                     <form method="post" action="@($"/battle/{Code}/move")">
+                        <FormToken />
                         <input type="hidden" name="cardId" value="@selected.Id" />
                         <input type="hidden" name="ownerUserId" value="@GetOwnerUserId(selected.Id)" />
                         <input type="hidden" name="targetUserId" value="@oppUserId" />
@@ -586,7 +603,7 @@
     private string? connectionId;
     private RuntimeMatch? match;
     private List<DeckOption>? deckOptions;
-    private bool joined;
+    private bool connectionUnavailable;
     private string cardBack = "/img/card-back.jpg";
 
     private string? detailsId;
@@ -614,7 +631,7 @@
         public int Total { get; set; }
     }
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         var uri = Nav.ToAbsoluteUri(Nav.Uri);
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
@@ -628,59 +645,70 @@
         gyScope = query["gy"];
         deckScope = query["deck"];
 
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || string.IsNullOrWhiteSpace(Code)) return;
+
+        var address = Credentials.HubAddress();
+        var user = (await Authentication.GetAuthenticationStateAsync()).User;
+        var userId = SessionIdentity.UserIdFrom(user);
+        if (address is null || userId == Guid.Empty)
+        {
+            connectionUnavailable = true;
+            StateHasChanged();
+            return;
+        }
+
         hub = new HubConnectionBuilder()
-            .WithUrl(Nav.ToAbsoluteUri("/gamehub"))
+            .WithUrl(address, options => options.AccessTokenProvider = async () =>
+                await Credentials.IssueAsync((await Authentication.GetAuthenticationStateAsync()).User))
             .WithAutomaticReconnect()
             .Build();
 
         hub.On<string>("SetConnectionId", id => connectionId = id);
-        hub.On<RuntimeMatch>("UpdateMatch", async m =>
+        hub.On<RuntimeMatch>("UpdateMatch", m => InvokeAsync(() =>
         {
             match = m;
             TryBindSelected();
             TryBindPlaceSelected();
             if (!string.IsNullOrWhiteSpace(gyScope)) BindGyCards();
             if (!string.IsNullOrWhiteSpace(deckScope)) BindDeckCards();
-            await InvokeAsync(StateHasChanged);
-        });
-
-        hub.Reconnected += async _ =>
+            StateHasChanged();
+        }));
+        hub.Reconnected += async id =>
         {
-            if (!string.IsNullOrWhiteSpace(Code) && App.UserId != Guid.Empty)
-            {
-                await hub.InvokeAsync("JoinBattle", Code, App.Nickname, App.UserId);
-                await hub.InvokeAsync("RequestSync", Code);
-            }
+            connectionId = id;
+            await hub.InvokeAsync("JoinBattle", Code);
         };
 
-        await hub.StartAsync();
+        try
+        {
+            await hub.StartAsync();
+            await hub.InvokeAsync("JoinBattle", Code);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or Microsoft.AspNetCore.SignalR.HubException or InvalidOperationException)
+        {
+            connectionUnavailable = true;
+            StateHasChanged();
+            return;
+        }
+
+        var decks = await DecksSvc.GetUserDecksAsync(userId);
+        deckOptions = decks.Select(d => new DeckOption
+        {
+            Id = d.Id,
+            Name = d.Name,
+            Total = d.Cards.Sum(c => c.Count)
+        }).ToList();
+        StateHasChanged();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    public async ValueTask DisposeAsync()
     {
-        if (!joined && hub != null && !string.IsNullOrWhiteSpace(Code))
-        {
-            if (App.UserId != Guid.Empty)
-            {
-                await hub.InvokeAsync("JoinBattle", Code, App.Nickname, App.UserId);
-                await hub.InvokeAsync("RequestSync", Code);
-                joined = true;
-
-                if (deckOptions == null)
-                {
-                    var decks = await DecksSvc.GetUserDecksAsync(App.UserId);
-                    deckOptions = decks?
-                        .Select(d => new DeckOption
-                        {
-                            Id = d.Id,
-                            Name = d.Name,
-                            Total = d.Cards?.Sum(c => c.Count) ?? 0
-                        })
-                        .ToList() ?? new List<DeckOption>();
-                    StateHasChanged();
-                }
-            }
-        }
+        if (hub is not null)
+            await hub.DisposeAsync();
     }
 
     private void TryBindSelected()

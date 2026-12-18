@@ -1,4 +1,7 @@
-﻿@page "/import-cards"
+@page "/import-cards"
+@attribute [Authorize]
+@inject AuthenticationStateProvider Authentication
+@inject SessionStore Sessions
 @using System.Text.Json
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.EntityFrameworkCore
@@ -31,6 +34,10 @@
 
     private async Task ImportCardsAsync()
     {
+        var principal = (await Authentication.GetAuthenticationStateAsync()).User;
+        if (await Sessions.ValidateAsync(principal) is null)
+            return;
+
         status = "Starting import...";
 
         if (selectedFile is null)
@@ -60,7 +67,7 @@
                 return;
             }
 
-            var added = 0;
+            var additions = new List<YuGiOh_Unrestricted.Core.Models.Card>();
             var skipped = 0;
 
             foreach (var c in root.data)
@@ -89,16 +96,19 @@
                     ImageUrl = imgUrl
                 };
 
-                Db.Cards.Add(card);
-                added++;
+                additions.Add(card);
             }
 
+            if (await Sessions.ValidateAsync(principal) is null)
+                return;
+
+            Db.Cards.AddRange(additions);
             await Db.SaveChangesAsync();
-            status = $"Import complete. Added {added} new cards, skipped {skipped}.";
+            status = $"Import complete. Added {additions.Count} new cards, skipped {skipped}.";
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            status = $"Error: {ex.Message}";
+            status = "Import failed. Check the file and try again.";
         }
     }
 

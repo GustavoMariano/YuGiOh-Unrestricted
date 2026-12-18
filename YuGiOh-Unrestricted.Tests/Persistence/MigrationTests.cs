@@ -12,7 +12,8 @@ public class MigrationTests
         "20250917030958_InitialCreate",
         "20250917045738_AddCardIdToCards",
         "20250919044930_AddMatches",
-        "20250919045529_AddMatchPlayers"
+        "20250919045529_AddMatchPlayers",
+        "20261218032953_SecureAccountSessions"
     ];
 
     [Fact]
@@ -56,9 +57,17 @@ public class MigrationTests
         var card = new Card { CardId = 43, Name = "Existing card" };
         var deck = new Deck { User = user, Cards = [new DeckCard { Card = card, Count = 3 }] };
         var match = new Match { Code = "OLD001" };
-        db.AddRange(deck, match);
-        await db.SaveChangesAsync(cancellationToken);
         var participantId = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO Users (Id, Nickname, PasswordHash) VALUES ({user.Id}, {user.Nickname}, {"legacy synthetic password"})", cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO Cards (Id, CardId, Name, Type, Description, ImageUrl) VALUES ({card.Id}, {card.CardId}, {card.Name}, {0}, {""}, {""})", cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO Decks (Id, UserId, Name) VALUES ({deck.Id}, {user.Id}, {deck.Name})", cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO DeckCards (Id, DeckId, CardId, Count, Position) VALUES ({Guid.NewGuid()}, {deck.Id}, {card.Id}, {3}, {0})", cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO Matches (Id, Code, Turn) VALUES ({match.Id}, {match.Code}, {1})", cancellationToken);
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"INSERT INTO MacthcPlayers (Id, MatchId, UserId, Nickname) VALUES ({participantId}, {match.Id}, {user.Id}, {user.Nickname})",
             cancellationToken);
@@ -75,7 +84,11 @@ public class MigrationTests
         var entry = await verification.DeckCards.Include(c => c.Card).SingleAsync(cancellationToken);
         Assert.Equal(card.Id, entry.Card.Id);
         Assert.Equal(3, entry.Count);
-        Assert.Equal(user.Nickname, (await verification.Users.SingleAsync(cancellationToken)).Nickname);
+        var migratedUser = await verification.Users.SingleAsync(cancellationToken);
+        Assert.Equal(user.Id, migratedUser.Id);
+        Assert.Equal(user.Nickname, migratedUser.Nickname);
+        Assert.True(migratedUser.RequiresPasswordReset);
+        Assert.Empty(migratedUser.PasswordHash);
     }
 
     [Fact]

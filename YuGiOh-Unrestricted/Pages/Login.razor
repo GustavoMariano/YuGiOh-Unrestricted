@@ -2,14 +2,39 @@
 
 <h3>Login</h3>
 
+@if (Error == "1")
+{
+    <p role="alert">Sign-in failed. Check your credentials or contact the server operator if your account predates the upgrade.</p>
+}
+else if (Error == "input")
+{
+    <p role="alert">Choose a nickname of 3–32 characters without leading/trailing spaces and a password of 15–128 characters.</p>
+}
+else if (Registered == "1")
+{
+    <p role="status">Registration request completed. Sign in with your credentials.</p>
+}
+
 <form method="post" action="/auth/login">
+    <FormToken />
     <div style="display:flex; flex-direction:column; gap:8px; max-width:320px;">
-        <input name="nickname" placeholder="Nickname" />
-        <input name="password" placeholder="Password" type="password" />
+        <input name="nickname" placeholder="Nickname" aria-label="Nickname" autocomplete="username" required />
+        <input name="password" placeholder="Password" aria-label="Password" type="password" required />
         <button type="submit">Login</button>
+        <button type="submit" formaction="/auth/register">Register</button>
     </div>
 </form>
 
-<form method="post" action="/auth/logout" style="margin-top:12px;">
-    <button type="submit">Logout</button>
-</form>
+<AuthorizeView>
+    <Authorized>
+        <form method="post" action="/auth/logout" style="margin-top:12px;">
+            <FormToken />
+            <button type="submit">Logout</button>
+        </form>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? Registered { get; set; }
+}

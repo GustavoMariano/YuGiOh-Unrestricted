@@ -1,4 +1,7 @@
-﻿@page "/deckbuilder/{DeckId:guid}"
+@page "/deckbuilder/{DeckId:guid}"
+@attribute [Authorize]
+@inject AuthenticationStateProvider Authentication
+@inject SessionStore Sessions
 @inject IDeckService DecksSvc
 @inject ICardService CardsSvc
 @inject NavigationManager Nav
@@ -19,6 +22,7 @@ else
     <h4>Deck: @deck.Name</h4>
 
     <form method="post" action="@($"/deckbuilder/{DeckId}/rename")" style="display:flex; gap:8px; align-items:center; margin:8px 0;">
+        <FormToken />
         <input name="name" value="@deck.Name" />
         <button type="submit">Save Name</button>
     </form>
@@ -36,10 +40,12 @@ else
 
                     <div style="display:flex; gap:8px; justify-content:center; margin-top:8px;">
                         <form method="post" action="@($"/deckbuilder/{DeckId}/add")">
+                            <FormToken />
                             <input type="hidden" name="cardId" value="@dc.Card.Id" />
                             <button type="submit" disabled="@(dc.Count >= DeckRules.MaxCopiesPerCard || deck.Cards.Sum(x => x.Count) >= DeckRules.MaxCards)">+ copy</button>
                         </form>
                         <form method="post" action="@($"/deckbuilder/{DeckId}/remove")">
+                            <FormToken />
                             <input type="hidden" name="cardId" value="@dc.Card.Id" />
                             <button type="submit">- remove</button>
                         </form>
@@ -132,6 +138,7 @@ else
                     <div style="margin-top:6px;"><strong>@c.Name</strong></div>
 
                     <form method="post" action="@($"/deckbuilder/{DeckId}/add")" style="margin-top:8px;">
+                        <FormToken />
                         <input type="hidden" name="cardId" value="@c.Id" />
                         <button type="submit" disabled="@(deck.Cards.Sum(x => x.Count) >= DeckRules.MaxCards)">Add</button>
                     </form>
@@ -159,6 +166,15 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        if (await Sessions.ValidateAsync((await Authentication.GetAuthenticationStateAsync()).User) is null)
+        {
+            deck = null;
+            results = null;
+            detailCard = null;
+            Nav.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
         deck = await DecksSvc.GetDeckAsync(DeckId);
 
         var uri = new Uri(Nav.Uri);

@@ -28,12 +28,12 @@ public class MatchRuntime : IMatchRuntime
 {
     private readonly object _lock = new();
     private readonly Dictionary<string, RuntimeMatch> _matches = new();
-    private readonly IHubContext<GameHub> _hub;
+    private readonly GameConnections _connections;
     private readonly IServiceScopeFactory _scopes;
 
-    public MatchRuntime(IHubContext<GameHub> hub, IServiceScopeFactory scopes)
+    public MatchRuntime(GameConnections connections, IServiceScopeFactory scopes)
     {
-        _hub = hub;
+        _connections = connections;
         _scopes = scopes;
     }
 
@@ -350,12 +350,14 @@ public class MatchRuntime : IMatchRuntime
 
     private Task Broadcast(string code)
     {
-        if (_matches.TryGetValue(code, out var m))
+        RuntimeMatch? snapshot;
+        lock (_lock)
         {
-            var json = JsonSerializer.Serialize(m);
-            var snapshot = JsonSerializer.Deserialize<RuntimeMatch>(json);
-            return _hub.Clients.Group(code).SendAsync("UpdateMatch", snapshot);
+            if (!_matches.TryGetValue(code, out var m))
+                return Task.CompletedTask;
+
+            snapshot = JsonSerializer.Deserialize<RuntimeMatch>(JsonSerializer.Serialize(m));
         }
-        return Task.CompletedTask;
+        return _connections.BroadcastAsync(code, snapshot);
     }
 }

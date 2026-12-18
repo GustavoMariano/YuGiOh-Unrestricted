@@ -1,25 +1,33 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using YuGiOh_Unrestricted.Core.Models;
 using YuGiOh_Unrestricted.Infrastructure.Data;
+using YuGiOh_Unrestricted.Infrastructure.Security;
 
 namespace YuGiOh_Unrestricted.Controllers;
 
 [Route("lobby")]
+[Authorize]
+[ValidateAntiForgeryToken]
 public class LobbyController : Controller
 {
     private readonly GameDbContext _db;
-    private readonly AppState _app;
+    private readonly SessionStore _sessions;
 
-    public LobbyController(GameDbContext db, AppState app)
+    public LobbyController(GameDbContext db, SessionStore sessions)
     {
         _db = db;
-        _app = app;
+        _sessions = sessions;
     }
 
     [HttpPost("create")]
     public async Task<IActionResult> Create()
     {
+        var identity = await _sessions.ValidateAsync(User, HttpContext.RequestAborted);
+        if (identity is null || string.IsNullOrWhiteSpace(identity.Nickname))
+            return Unauthorized();
+
         var code = Guid.NewGuid().ToString("N")[..6].ToUpper();
 
         var match = new Match
@@ -35,8 +43,8 @@ public class LobbyController : Controller
         var host = new MatchPlayer
         {
             MatchId = match.Id,
-            UserId = _app.UserId,
-            Nickname = _app.Nickname
+            UserId = identity.UserId,
+            Nickname = identity.Nickname
         };
 
         _db.MatchPlayers.Add(host);
@@ -48,6 +56,10 @@ public class LobbyController : Controller
     [HttpPost("join")]
     public async Task<IActionResult> Join()
     {
+        var identity = await _sessions.ValidateAsync(User, HttpContext.RequestAborted);
+        if (identity is null || string.IsNullOrWhiteSpace(identity.Nickname))
+            return Unauthorized();
+
         var form = await Request.ReadFormAsync();
         var code = form["code"].ToString().Trim().ToUpper();
 
@@ -67,8 +79,8 @@ public class LobbyController : Controller
         var player = new MatchPlayer
         {
             MatchId = match.Id,
-            UserId = _app.UserId,
-            Nickname = _app.Nickname
+            UserId = identity.UserId,
+            Nickname = identity.Nickname
         };
 
         _db.MatchPlayers.Add(player);

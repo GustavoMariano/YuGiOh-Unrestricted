@@ -1,11 +1,12 @@
-﻿@using Microsoft.AspNetCore.Components.Routing
-@inject AppState State
-@inject IHttpContextAccessor HttpCtx
-
-<CascadingValue Value="State" IsFixed="false">
+<CascadingAuthenticationState>
+<CascadingValue Name="FormVerificationToken" Value="RequestVerificationToken" IsFixed="true">
     <Router AppAssembly="@typeof(App).Assembly">
         <Found Context="routeData">
-            <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+            <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+                <NotAuthorized>
+                    <p>You need to login. <a href="/login">Login</a></p>
+                </NotAuthorized>
+            </AuthorizeRouteView>
             <FocusOnNavigate RouteData="@routeData" Selector="h1" />
         </Found>
         <NotFound>
@@ -15,18 +16,8 @@
         </NotFound>
     </Router>
 </CascadingValue>
+</CascadingAuthenticationState>
 
 @code {
-    protected override void OnInitialized()
-    {
-        var ctx = HttpCtx.HttpContext;
-        var uid = ctx?.Request.Cookies["uid"];
-        var nick = ctx?.Request.Cookies["nick"];
-
-        if (Guid.TryParse(uid, out var userId) && !string.IsNullOrWhiteSpace(nick))
-        {
-            State.UserId = userId;
-            State.Nickname = nick;
-        }
-    }
+    [Parameter] public string? RequestVerificationToken { get; set; }
 }

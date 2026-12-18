@@ -7,6 +7,7 @@ public class GameDbContext : DbContext
     public GameDbContext(DbContextOptions<GameDbContext> options) : base(options) { }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<Card> Cards => Set<Card>();
     public DbSet<Deck> Decks => Set<Deck>();
     public DbSet<DeckCard> DeckCards => Set<DeckCard>();
@@ -20,6 +21,9 @@ public class GameDbContext : DbContext
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Nickname)
             .IsUnique();
+
+        modelBuilder.Entity<User>().Property(u => u.CredentialVersion).IsConcurrencyToken();
+        modelBuilder.Entity<UserSession>().HasIndex(s => s.ExpiresAtUtc);
 
         modelBuilder.Entity<DeckCard>()
             .HasOne(dc => dc.Card)

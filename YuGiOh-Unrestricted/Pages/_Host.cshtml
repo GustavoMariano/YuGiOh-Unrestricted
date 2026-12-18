@@ -1,8 +1,10 @@
 ﻿@page "/"
 @namespace YuGiOh_Unrestricted.Pages
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
     Layout = null;
+    var requestToken = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -15,7 +17,7 @@
 </head>
 <body>
     <app>
-        <component type="typeof(App)" render-mode="ServerPrerendered" />
+        <component type="typeof(App)" render-mode="ServerPrerendered" param-RequestVerificationToken="requestToken" />
     </app>
     <script src="_framework/blazor.server.js"></script>
     <script src="js/dialog.js"></script>
