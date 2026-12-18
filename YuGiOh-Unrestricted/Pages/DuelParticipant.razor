@@ -1,7 +1,8 @@
 <div class="player @(Own ? "player-bottom" : "player-top")">
     <div class="player-info @(Own ? "me" : "opp")">
         <strong>@Player.Name</strong> · LP: <span data-life="@Player.Seat">@Player.Life</span>
-        @if (!Player.Online) { <span> · Disconnected</span> }
+        @if (Player.Presence == DuelPresence.Reconnecting) { <span> · Reconnecting</span> }
+        else if (!Player.Online) { <span> · Disconnected</span> }
         @if (Own)
         {
             <input aria-label="Life point change" type="number" @bind="delta" />

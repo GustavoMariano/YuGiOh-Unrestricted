@@ -8,16 +8,25 @@ namespace YuGiOh_Unrestricted.Hubs;
 public sealed class GameHub(IMatchRuntime runtime, SessionStore sessions, MatchSeats seats) : Hub
 {
     private static readonly object RoomKey = new();
+    private sealed record Binding(Guid RoomId, string Code, long Generation);
 
-    public async Task JoinBattle(string battleCode)
+    public Task<DuelView> JoinBattle(string battleCode) => BindAsync(battleCode, null);
+
+    public Task<DuelView> ResumeBattle(string battleCode, long generation) => BindAsync(battleCode, generation);
+
+    private async Task<DuelView> BindAsync(string battleCode, long? generation)
     {
         var actor = await RequireSessionAsync();
         var room = await FindRoomAsync(battleCode, actor);
-        if (Context.Items.TryGetValue(RoomKey, out var existing) && existing is MatchRoster previous && previous.Id != room.Id)
-            throw new HubException("This connection already belongs to another battle.");
+        if (Context.Items.TryGetValue(RoomKey, out var existing) && existing is Binding previous)
+        {
+            if (previous.RoomId != room.Id) throw new HubException("This connection already belongs to another battle.");
+            generation ??= previous.Generation;
+        }
 
-        Context.Items[RoomKey] = room;
-        await runtime.AttachAsync(room, actor.UserId, Context);
+        var view = await runtime.AttachAsync(room, actor.UserId, Context, generation);
+        Context.Items[RoomKey] = new Binding(room.Id, room.Code, view.Generation);
+        return view;
     }
 
     public async Task<DuelView> RequestSync(string battleCode)
@@ -31,7 +40,7 @@ public sealed class GameHub(IMatchRuntime runtime, SessionStore sessions, MatchS
     public async Task<DuelResult> Execute(DuelCommand command)
     {
         var actor = await RequireSessionAsync();
-        if (!Context.Items.TryGetValue(RoomKey, out var item) || item is not MatchRoster joined)
+        if (!Context.Items.TryGetValue(RoomKey, out var item) || item is not Binding joined)
             throw new HubException("Join an authorized battle first.");
         var room = await FindRoomAsync(joined.Code, actor);
         VerifyBinding(room);
@@ -41,8 +50,8 @@ public sealed class GameHub(IMatchRuntime runtime, SessionStore sessions, MatchS
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        if (Context.Items.TryGetValue(RoomKey, out var item) && item is MatchRoster room)
-            await runtime.DetachAsync(room.Id, Context.ConnectionId);
+        if (Context.Items.TryGetValue(RoomKey, out var item) && item is Binding room)
+            await runtime.DetachAsync(room.RoomId, Context.ConnectionId);
         await base.OnDisconnectedAsync(exception);
     }
 
@@ -52,7 +61,7 @@ public sealed class GameHub(IMatchRuntime runtime, SessionStore sessions, MatchS
 
     private void VerifyBinding(MatchRoster room)
     {
-        if (!Context.Items.TryGetValue(RoomKey, out var item) || item is not MatchRoster joined || joined.Id != room.Id)
+        if (!Context.Items.TryGetValue(RoomKey, out var item) || item is not Binding joined || joined.RoomId != room.Id)
             throw new HubException("Join an authorized battle first.");
     }
 

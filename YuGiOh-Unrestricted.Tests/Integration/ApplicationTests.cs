@@ -3,9 +3,11 @@ using Microsoft.Data.Sqlite;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using YuGiOh_Unrestricted.Hubs.Runtime;
 using YuGiOh_Unrestricted.Infrastructure.Data;
 using YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
@@ -86,9 +88,12 @@ public class ApplicationTests : IClassFixture<ApplicationTests.TestHost>
     {
         private readonly string _path = Path.Combine(Path.GetTempPath(), $"ygo-tests-{Guid.NewGuid():N}.sqlite");
         public int AttemptsPerOrigin { get; init; } = 10;
+        public string? DatabasePath { get; init; }
+        public TimeProvider? Clock { get; init; }
+        public Action<IServiceCollection>? AdditionalServices { get; init; }
         public string ConnectionString => new SqliteConnectionStringBuilder
         {
-            DataSource = _path, ForeignKeys = true, Pooling = false
+            DataSource = DatabasePath ?? _path, ForeignKeys = true, Pooling = false
         }.ToString();
 
         public HttpClient CreateHttpsClient() => CreateClient(new WebApplicationFactoryClientOptions
@@ -116,8 +121,20 @@ public class ApplicationTests : IClassFixture<ApplicationTests.TestHost>
                 new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:Default"] = ConnectionString,
-                    ["Authentication:AttemptsPerOrigin"] = AttemptsPerOrigin.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    ["Authentication:AttemptsPerOrigin"] = AttemptsPerOrigin.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["DuelRuntime:SweepSeconds"] = Clock is null ? "5" : "3600",
+                    ["DuelRuntime:RetentionSeconds"] = Clock is null ? "1800" : "20",
+                    ["DuelRuntime:ReconnectingSeconds"] = Clock is null ? "20" : "4"
                 }));
+            builder.ConfigureTestServices(services =>
+            {
+                if (Clock is { } clock)
+                {
+                    services.RemoveAll<TimeProvider>();
+                    services.AddSingleton(clock);
+                }
+                AdditionalServices?.Invoke(services);
+            });
         }
     }
 }

@@ -125,6 +125,11 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("RuntimeStatus")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<int>("Turn")
                         .HasColumnType("INTEGER");
 

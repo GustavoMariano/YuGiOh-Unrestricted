@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.EntityFrameworkCore;
 using YuGiOh_Unrestricted.Hubs;
 using YuGiOh_Unrestricted.Hubs.Runtime;
@@ -24,6 +25,8 @@ if (recovering)
 
 builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
+builder.Services.AddScoped<DuelCircuitPresence>();
+builder.Services.AddScoped<CircuitHandler>(services => services.GetRequiredService<DuelCircuitPresence>());
 builder.Services.AddControllers();
 builder.Services.AddHttpClient();
 builder.AddGameAuthentication();
@@ -42,7 +45,13 @@ builder.Services.AddScoped<ICardService, CardService>();
 builder.Services.AddScoped<IDeckService, DeckService>();
 
 builder.Services.AddSingleton<MatchSeats>();
-builder.Services.AddSingleton<IMatchRuntime, MatchRuntime>();
+builder.Services.AddOptions<DuelRuntimeOptions>().BindConfiguration("DuelRuntime")
+    .Validate(options => options.RetentionSeconds > 0 && options.ReconnectingSeconds > 0 &&
+        options.SweepSeconds > 0 && options.SendTimeoutSeconds > 0, "Duel runtime timers must be positive.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<MatchRuntime>();
+builder.Services.AddSingleton<IMatchRuntime>(services => services.GetRequiredService<MatchRuntime>());
+builder.Services.AddHostedService<DuelExpiryService>();
 
 var app = builder.Build();
 if (recovering)

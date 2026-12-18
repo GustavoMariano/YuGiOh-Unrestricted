@@ -14,8 +14,39 @@ public class MigrationTests
         "20250919044930_AddMatches",
         "20250919045529_AddMatchPlayers",
         "20261218032953_SecureAccountSessions",
-        "20261218062843_EnforceDataIntegrity"
+        "20261218062843_EnforceDataIntegrity",
+        "20261218171644_TrackDuelLifecycle"
     ];
+
+    [Fact]
+    public async Task LifecycleMigrationPreservesTheLegacyRoomWithoutInventingItsState()
+    {
+        await using var database = new SqliteTestDatabase();
+        await using var db = database.CreateContext();
+        var stop = TestContext.Current.CancellationToken;
+        var user = Guid.NewGuid();
+        var room = Guid.NewGuid();
+        var participant = Guid.NewGuid();
+        await db.GetService<IMigrator>().MigrateAsync(Migrations[^2], stop);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO Users (Id, Nickname, PasswordHash, CredentialVersion, RequiresPasswordReset)
+            VALUES ({user}, 'Legacy synthetic player', '', {Guid.NewGuid()}, 0);
+            INSERT INTO Matches (Id, Code, Turn) VALUES ({room}, 'AC6100', 1);
+            INSERT INTO MatchPlayers (Id, MatchId, UserId, Seat, Nickname) VALUES ({participant}, {room}, {user}, 2, 'Legacy synthetic player');
+            """, stop);
+        await db.Database.MigrateAsync(stop);
+
+        var migrated = await db.Matches.AsNoTracking().Include(match => match.Players).SingleAsync(stop);
+        Assert.Equal(room, migrated.Id);
+        Assert.Equal(MatchRuntimeStatus.Unknown, migrated.RuntimeStatus);
+        var seat = Assert.Single(migrated.Players);
+        Assert.Equal(participant, seat.Id);
+        Assert.Equal(user, seat.UserId);
+        Assert.Equal(2, seat.Seat);
+        await db.GetService<IMigrator>().MigrateAsync(Migrations[^2], stop);
+        await db.Database.MigrateAsync(stop);
+        Assert.Equal(MatchRuntimeStatus.Unknown, (await db.Matches.AsNoTracking().SingleAsync(stop)).RuntimeStatus);
+    }
 
     [Fact]
     public async Task EmptyDatabase_AppliesOriginalMigrationsAndPersistsRelationships()

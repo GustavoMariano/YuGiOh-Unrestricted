@@ -19,6 +19,13 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
     private string _coin = "";
     private int? _dice;
 
+    public MatchRuntimeStatus Status => _phase switch
+    {
+        Phase.Active => MatchRuntimeStatus.Started,
+        Phase.Finished => MatchRuntimeStatus.Finished,
+        _ => MatchRuntimeStatus.Waiting
+    };
+
     public bool UpdateRoster(MatchRoster roster)
     {
         if (Seats.Any(s => !roster.Seats.Any(member => member.UserId == s.UserId && member.Number == s.Number))) return false;
@@ -48,7 +55,7 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         _views.Select(pair => new SharedView(pair.Key, pair.Value.Actor.Number, pair.Value.Affected.Number,
             pair.Value.Summary, pair.Value.Actor == viewer
                 ? pair.Value.Cards.OrderBy(c => c.HiddenReference).Select(c => c.Details).ToArray() : null)).ToArray(),
-        _log.ToArray());
+        _log.ToArray(), viewer.Generation, viewer.LastCommand);
 
     public void Changed()
     {
@@ -73,6 +80,21 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
     public bool NeedsDeck(DuelSeat actor, DuelCommand command) => _phase == Phase.Preparing && command.Action == DuelAction.SelectDeck &&
         command.Sequence == actor.NextSequence && DuelCommandRules.IsValid(command);
 
+    public MatchRuntimeStatus? NextStatus(DuelSeat actor, DuelCommand command)
+    {
+        if (command.Sequence != actor.NextSequence || !DuelCommandRules.IsValid(command)) return null;
+        if (_phase == Phase.Active && command.Action == DuelAction.EndDuel) return MatchRuntimeStatus.Finished;
+        if (_phase == Phase.Preparing && command.Action == DuelAction.Ready && CanReady(actor) && CanStart(actor))
+            return MatchRuntimeStatus.Started;
+        return null;
+    }
+
+    public DuelResult TransitionFailed(DuelSeat actor, DuelCommand command)
+    {
+        actor.NextSequence++;
+        return Complete(actor, command, Rejected(actor, "The battle state could not be saved. Try again."));
+    }
+
     public DuelResult Execute(DuelSeat actor, DuelCommand command, Deck? selectedDeck = null)
     {
         if (command.Sequence != actor.NextSequence)
@@ -85,6 +107,12 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
             foreach (var request in _requests.Where(item => item.Status == PermissionStatus.Pending && !item.Plan.IsCurrent))
                 MarkStale(actor, request);
         }
+        return Complete(actor, command, result);
+    }
+
+    private DuelResult Complete(DuelSeat actor, DuelCommand command, DuelResult result)
+    {
+        actor.LastCommand = new DuelReceipt(command.Sequence, result.Status, result.Message);
         Changed();
         return result;
     }
@@ -189,8 +217,8 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         }
 
         if (command.Action != DuelAction.Ready) return Rejected(actor, "Start the duel first.");
-        if (actor.Ready || actor.SelectedDeckId is null || actor.Zones[ZoneType.Deck].Cards.Count == 0) return Rejected(actor);
-        if (Seats.Count == 2 && Seats.All(s => s.Connection is not null && (s == actor || s.Ready)))
+        if (!CanReady(actor)) return Rejected(actor);
+        if (CanStart(actor))
         {
             var shuffles = Seats.Select(s => s.Zones[ZoneType.Deck].PrepareShuffle(_random)).ToArray();
             foreach (var shuffle in shuffles) shuffle.Apply();
@@ -201,6 +229,10 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         else actor.Ready = true;
         return Applied(actor);
     }
+
+    private static bool CanReady(DuelSeat actor) => !actor.Ready && actor.SelectedDeckId is not null && actor.Zones[ZoneType.Deck].Cards.Count > 0;
+
+    private bool CanStart(DuelSeat actor) => Seats.Count == 2 && Seats.All(s => s.Connection is not null && (s == actor || s.Ready));
 
     private DuelPlan? Plan(DuelSeat actor, DuelCommand cmd)
     {

@@ -19,6 +19,10 @@
     <app>
         <component type="typeof(App)" render-mode="ServerPrerendered" param-RequestVerificationToken="requestToken" />
     </app>
+    <div id="components-reconnect-modal" class="components-reconnect-hide" role="status">
+        <span class="reconnect-attempt">Browser connection interrupted. Reconnecting…</span>
+        <span class="reconnect-ended">The browser could not reconnect. <button type="button" onclick="location.reload()">Reload page</button></span>
+    </div>
     <script src="_framework/blazor.server.js"></script>
     <script src="js/dialog.js"></script>
     <script src="js/duel-log.js"></script>

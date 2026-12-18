@@ -57,6 +57,7 @@ public class GameDbContext : DbContext
         entry.ToTable(t => t.HasCheckConstraint("CK_DeckCards_Count", "typeof(Count) = 'integer' AND Count BETWEEN 1 AND 2147483647"));
 
         var match = modelBuilder.Entity<Match>();
+        match.Property(m => m.RuntimeStatus).HasDefaultValue(MatchRuntimeStatus.Unknown);
         match.HasIndex(m => m.Code).IsUnique();
         match.ToTable(t => t.HasCheckConstraint("CK_Matches_Code", "length(Code) = 6 AND length(CAST(Code AS BLOB)) = 6 AND Code NOT GLOB '*[^0-9A-F]*'"));
         match.HasMany(m => m.Players).WithOne().HasForeignKey(p => p.MatchId).OnDelete(DeleteBehavior.Cascade);

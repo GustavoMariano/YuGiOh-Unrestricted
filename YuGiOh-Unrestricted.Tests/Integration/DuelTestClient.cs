@@ -47,6 +47,13 @@ internal sealed class DuelTestClient(HubConnection connection, Guid userId, Guid
         Code = code;
     }
 
+    public async Task<DuelView> Resume(string code, long generation)
+    {
+        var view = await Connection.InvokeAsync<DuelView>("ResumeBattle", code, generation, Stop);
+        Code = code;
+        return view;
+    }
+
     public Task<DuelView> Sync() => Connection.InvokeAsync<DuelView>("RequestSync", Code, Stop);
     public Task<DuelResult> Send(DuelCommand command) => Connection.InvokeAsync<DuelResult>("Execute", command, Stop);
     public async Task<DuelResult> Act(DuelCommand command) => await Send(command with { Sequence = (await Sync()).NextSequence });
@@ -62,12 +69,24 @@ internal sealed class DuelTestClient(HubConnection connection, Guid userId, Guid
         }
     }
 
+    public async Task<DuelView> WaitForView(Func<DuelView, bool> predicate)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Stop);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        while (true)
+        {
+            var update = (await Updates.Reader.ReadAsync(timeout.Token)).Deserialize<DuelView>(options)!;
+            if (predicate(update)) return update;
+        }
+    }
+
     public ValueTask DisposeAsync() => Connection.DisposeAsync();
 }
 
-internal sealed class DuelFixture : IAsyncDisposable
+internal sealed class DuelFixture(ApplicationTests.TestHost? host = null) : IAsyncDisposable
 {
-    public ApplicationTests.TestHost Host { get; } = new();
+    public ApplicationTests.TestHost Host { get; } = host ?? new();
     private readonly List<DuelTestClient> _clients = [];
     public DuelTestClient A { get; private set; } = default!;
     public DuelTestClient B { get; private set; } = default!;

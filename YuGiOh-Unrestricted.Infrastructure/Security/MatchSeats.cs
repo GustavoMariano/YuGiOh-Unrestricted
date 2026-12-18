@@ -6,7 +6,7 @@ using YuGiOh_Unrestricted.Infrastructure.Data;
 namespace YuGiOh_Unrestricted.Infrastructure.Security;
 
 public sealed record MatchSeat(Guid UserId, string Nickname, int Number);
-public sealed record MatchRoster(Guid Id, string Code, MatchSeat[] Seats);
+public sealed record MatchRoster(Guid Id, string Code, MatchSeat[] Seats, MatchRuntimeStatus Status = MatchRuntimeStatus.Waiting);
 
 public sealed class MatchSeats(IDbContextFactory<GameDbContext> contexts)
 {
@@ -23,7 +23,7 @@ public sealed class MatchSeats(IDbContextFactory<GameDbContext> contexts)
             var code = matchId.ToString("N")[..6].ToUpperInvariant();
             await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
             var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO Matches (Id, Code, Turn) VALUES ({matchId}, {code}, 1)
+                INSERT INTO Matches (Id, Code, Turn, RuntimeStatus) VALUES ({matchId}, {code}, 1, {(int)MatchRuntimeStatus.Waiting})
                 ON CONFLICT (Code) DO NOTHING
                 """, cancellationToken);
             if (inserted == 0) continue;
@@ -49,7 +49,7 @@ public sealed class MatchSeats(IDbContextFactory<GameDbContext> contexts)
             SELECT {Guid.NewGuid()}, m.Id, u.Id, u.Nickname, 3 - p.Seat
             FROM Matches AS m JOIN MatchPlayers AS p ON p.MatchId = m.Id
             JOIN Users AS u ON u.Id = {actor.UserId}
-            WHERE m.Code = {code} AND p.UserId <> u.Id
+            WHERE m.Code = {code} AND p.UserId <> u.Id AND m.RuntimeStatus = {(int)MatchRuntimeStatus.Waiting}
             AND (SELECT COUNT(*) FROM MatchPlayers WHERE MatchId = m.Id) = 1
             """, cancellationToken);
         return await FindAsync(code, actor.UserId, cancellationToken) is not null;
@@ -61,8 +61,22 @@ public sealed class MatchSeats(IDbContextFactory<GameDbContext> contexts)
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         return await db.Matches.AsNoTracking().Where(m => m.Code == code && m.Players.Any(p => p.UserId == userId))
             .Select(m => new MatchRoster(m.Id, m.Code, m.Players.OrderBy(p => p.Seat)
-                .Select(p => new MatchSeat(p.UserId, p.User.Nickname, p.Seat)).ToArray()))
+                .Select(p => new MatchSeat(p.UserId, p.User.Nickname, p.Seat)).ToArray(), m.RuntimeStatus))
             .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<MatchRuntimeStatus?> GetStatusAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        return await db.Matches.Where(m => m.Id == id).Select(m => (MatchRuntimeStatus?)m.RuntimeStatus)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<bool> TryTransitionAsync(Guid id, MatchRuntimeStatus expected, MatchRuntimeStatus next, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        return await db.Matches.Where(m => m.Id == id && m.RuntimeStatus == expected)
+            .ExecuteUpdateAsync(set => set.SetProperty(m => m.RuntimeStatus, next), cancellationToken) == 1;
     }
 }
 

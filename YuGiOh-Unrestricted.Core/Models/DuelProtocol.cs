@@ -8,6 +8,7 @@ public enum DuelAction
 
 public enum DuelStatus { Applied, Pending, Rejected, OutOfSequence }
 public enum PermissionStatus { Pending, Approved, Declined, Canceled, Stale }
+public enum DuelPresence { Disconnected, Reconnecting, Connected }
 
 public sealed record DuelCommand(
     DuelAction Action, long Sequence = 0, int Target = 0, Guid Reference = default,
@@ -15,15 +16,16 @@ public sealed record DuelCommand(
     bool Enabled = false, bool Defense = false, int Delta = 0, Guid[]? Selection = null, int Quantity = 1);
 
 public sealed record DuelResult(DuelStatus Status, long NextSequence, string Message);
+public sealed record DuelReceipt(long Sequence, DuelStatus Status, string Message);
 
 public sealed record CardDetails(string Name, string Description, string ImageUrl, int? Attack, int? Defense, int? Level);
 public sealed record DuelCardView(Guid Reference, bool FaceDown, bool Defense, bool Published, CardDetails? Details);
 public sealed record DuelPlayerView(int Seat, string Name, bool Online, int Life, bool Ready, bool AllowOpponent,
     DuelCardView[] Hand, DuelCardView[] Deck, DuelCardView[] Graveyard, DuelCardView?[] Monsters,
-    DuelCardView?[] Spells, DuelCardView? Field);
+    DuelCardView?[] Spells, DuelCardView? Field, DuelPresence Presence = DuelPresence.Disconnected);
 public sealed record PermissionView(Guid Id, int RequestedBy, int Affected, DuelAction Action, string Summary, PermissionStatus Status);
 public sealed record SharedView(Guid Id, int RequestedBy, int Affected, string Summary, CardDetails[]? Cards);
 public sealed record DuelLogEntry(long Number, DateTimeOffset Time, int Seat, string Name, string Message);
 public sealed record DuelView(string Code, long Revision, long NextSequence, bool Started, bool Finished,
     DuelPlayerView Self, DuelPlayerView? Opponent, string Coin, int? Dice,
-    PermissionView[] Requests, SharedView[] Views, DuelLogEntry[] Log);
+    PermissionView[] Requests, SharedView[] Views, DuelLogEntry[] Log, long Generation = 0, DuelReceipt? LastCommand = null);

@@ -8,10 +8,10 @@ namespace YuGiOh_Unrestricted.Hubs;
 
 public sealed class GameConnections(IHubContext<GameHub> hub, SessionStore sessions, ILogger<GameConnections> logger)
 {
-    public async Task<SessionIdentity?> ValidateAsync(HubCallerContext connection)
+    public async Task<SessionIdentity?> ValidateAsync(HubCallerContext connection, CancellationToken cancellationToken = default)
     {
         if (connection.ConnectionAborted.IsCancellationRequested) return null;
-        try { return await sessions.ValidateAsync(connection.User); }
+        try { return await sessions.ValidateAsync(connection.User, cancellationToken); }
         catch (DbException error)
         {
             logger.LogWarning("Duel session validation failed ({ErrorType}).", error.GetType().Name);
@@ -20,13 +20,14 @@ public sealed class GameConnections(IHubContext<GameHub> hub, SessionStore sessi
     }
 
     // The transport accepts only a single recipient view, never the room's internal state.
-    public async Task<bool> SendAsync(HubCallerContext connection, DuelView view)
+    public async Task<bool> SendAsync(HubCallerContext connection, DuelView view, TimeSpan limit, CancellationToken cancellationToken)
     {
-        if (await ValidateAsync(connection) is null) return false;
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(connection.ConnectionAborted);
-        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, connection.ConnectionAborted);
+        timeout.CancelAfter(limit);
         try
         {
+            if (await ValidateAsync(connection, timeout.Token) is null) return false;
+            timeout.Token.ThrowIfCancellationRequested();
             await hub.Clients.Client(connection.ConnectionId).SendAsync("UpdateMatch", view, timeout.Token);
             return true;
         }

@@ -96,13 +96,13 @@ public class DatabaseIntegrityTests
         await SeedPreviousAsync(db);
         await db.Database.MigrateAsync(Stop);
         await db.Database.ExecuteSqlRawAsync("""
-            INSERT INTO Matches VALUES ('other-room', 'ABC002', 1);
+            INSERT INTO Matches (Id, Code, Turn) VALUES ('other-room', 'ABC002', 1);
             INSERT INTO MatchPlayers (Id, MatchId, UserId, Seat, Nickname)
             SELECT 'host', 'other-room', Id, 1, Nickname FROM Users WHERE Nickname = 'First';
             """, Stop);
 
-        await Reject(db, "INSERT INTO Matches VALUES ('new-room', 'ABC002', 1)", 2067);
-        await Reject(db, "INSERT INTO Matches VALUES ('new-room', 'abc002', 1)", 275);
+        await Reject(db, "INSERT INTO Matches (Id, Code, Turn) VALUES ('new-room', 'ABC002', 1)", 2067);
+        await Reject(db, "INSERT INTO Matches (Id, Code, Turn) VALUES ('new-room', 'abc002', 1)", 275);
         await Reject(db, "INSERT INTO MatchPlayers SELECT 'dupe', MatchId, UserId, 2, Nickname FROM MatchPlayers WHERE Id = 'host'", 2067);
         await Reject(db, "INSERT INTO MatchPlayers SELECT 'occupied', 'other-room', Id, 1, Nickname FROM Users WHERE Nickname = 'Second'", 2067);
         await Reject(db, "INSERT INTO MatchPlayers VALUES ('missing-user', 'other-room', 'missing', 2, 'Nobody')", 787);
@@ -201,7 +201,7 @@ public class DatabaseIntegrityTests
         var rows = new List<string>();
         foreach (var table in new[] { "Cards", "Decks", "DeckCards", "Matches", "MatchPlayers", "Users", "UserSessions" })
         {
-            var columns = (await ReadAsync(db, $"SELECT name FROM pragma_table_info('{table}') WHERE name <> 'Seat' ORDER BY name"));
+            var columns = (await ReadAsync(db, $"SELECT name FROM pragma_table_info('{table}') WHERE name NOT IN ('Seat', 'RuntimeStatus') ORDER BY name"));
             rows.Add(table);
             rows.AddRange(await ReadAsync(db, $"SELECT {string.Join(", ", columns.Select(column => $"\"{column}\""))} FROM {table} ORDER BY Id"));
         }

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -6,6 +7,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using YuGiOh_Unrestricted.Core.Models;
 using YuGiOh_Unrestricted.Hubs;
 using YuGiOh_Unrestricted.Hubs.Runtime;
@@ -113,9 +115,9 @@ public class DuelIntegrityTests
         var transport = new DeliveryProbe();
         var sessions = services.GetRequiredService<SessionStore>();
         var delivery = new GameConnections(transport, sessions, NullLogger<GameConnections>.Instance);
-        var runtime = new MatchRuntime(delivery, services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System,
-            NullLogger<MatchRuntime>.Instance);
         var seats = services.GetRequiredService<MatchSeats>();
+        await using var runtime = new MatchRuntime(delivery, services.GetRequiredService<IServiceScopeFactory>(), seats, TimeProvider.System,
+            Options.Create(new DuelRuntimeOptions()), NullLogger<MatchRuntime>.Instance);
         var roster = await seats.FindAsync(fixture.Code, fixture.A.UserId, Stop);
         Assert.NotNull(roster);
         await using var scope = services.CreateAsyncScope();
@@ -140,13 +142,13 @@ public class DuelIntegrityTests
         transport.FailFor = b.ConnectionId;
         var draw = new DuelCommand(DuelAction.Draw, Sequence: 3);
         Assert.Equal(DuelStatus.Applied, (await runtime.ExecuteAsync(roster, fixture.A.UserId, a, draw)).Status);
-        Assert.True(b.ConnectionAborted.IsCancellationRequested);
+        await b.Closed.WaitAsync(TimeSpan.FromSeconds(10), Stop);
         Assert.Equal(DuelStatus.OutOfSequence, (await runtime.ExecuteAsync(roster, fixture.A.UserId, a, draw)).Status);
         var committed = await runtime.SyncAsync(roster, fixture.A.UserId, a);
         Assert.Single(committed.Self.Hand);
         Assert.False(committed.Opponent!.Online);
         Assert.Single(committed.Log, entry => entry.Message.Contains("draw one card", StringComparison.Ordinal));
-        Assert.Equal(committed.Revision, transport.LastView[a.ConnectionId].Revision);
+        Assert.Equal(committed.Revision, (await transport.WaitForAsync(a.ConnectionId, committed.Revision)).Revision);
 
         using var replacement = await Caller(fixture.B, "replacement");
         await runtime.AttachAsync(roster, fixture.B.UserId, replacement);
@@ -155,23 +157,117 @@ public class DuelIntegrityTests
         Assert.Null(Assert.Single(restored.Opponent!.Hand).Details);
     }
 
+    [Fact]
+    public async Task ASlowPrivateSnapshotIsCanceledAndNeverBlocksTheRoom()
+    {
+        var transport = new DeliveryProbe();
+        await using var fixture = new DuelFixture(new ApplicationTests.TestHost
+        {
+            AdditionalServices = services => services.AddSingleton<IHubContext<GameHub>>(transport)
+        });
+        await fixture.Initialize();
+        var target = (await fixture.B.Sync()).Self.Seat;
+        Assert.Equal(DuelStatus.Applied, (await fixture.B.Act(new(DuelAction.SetPermission, Enabled: true))).Status);
+        var recipient = fixture.A.Connection.ConnectionId!;
+        var hold = transport.Hold(recipient, view => view.Views.Any(item => item.Cards is not null));
+        Assert.Equal(DuelStatus.Applied, (await fixture.A.Act(new(DuelAction.View, Target: target, Zone: ZoneType.Deck)))
+            .Status);
+        await hold.Entered.WaitAsync(TimeSpan.FromSeconds(5), Stop);
+        var visible = await fixture.B.Sync();
+        var close = new DuelCommand(DuelAction.EndView, Reference: Assert.Single(visible.Views).Id);
+        var closed = await fixture.B.Act(close).WaitAsync(TimeSpan.FromSeconds(3), Stop);
+        Assert.Equal(DuelStatus.Applied, closed.Status);
+        await hold.Canceled.WaitAsync(TimeSpan.FromSeconds(5), Stop);
+        var confirmed = await fixture.A.Sync();
+        var delivered = await transport.WaitForAsync(recipient, confirmed.Revision);
+        Assert.Empty(delivered.Views);
+        Assert.DoesNotContain(transport.Sent, item => item.Connection == recipient && item.View.Views.Any(shared => shared.Cards is not null));
+        Assert.Equal(DuelStatus.Applied, (await fixture.B.Act(new(DuelAction.Draw))).Status);
+        Assert.Equal(12, (await fixture.A.Sync()).Self.Deck.Length + (await fixture.B.Sync()).Self.Deck.Length + 1);
+    }
+
+    [Fact]
+    public async Task SendingPastTheDeadlineDetachesOnlyTheSlowConnection()
+    {
+        var transport = new DeliveryProbe();
+        await using var fixture = new DuelFixture(new ApplicationTests.TestHost
+        {
+            AdditionalServices = services =>
+            {
+                services.AddSingleton<IHubContext<GameHub>>(transport);
+                services.PostConfigure<DuelRuntimeOptions>(options => options.SendTimeoutSeconds = 1);
+            }
+        });
+        await fixture.Initialize();
+        var initial = await fixture.B.Sync();
+        var hold = transport.Hold(fixture.B.Connection.ConnectionId!, view => view.Opponent?.Hand.Length == 1);
+        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.B.Connection.Closed += _ => { disconnected.TrySetResult(); return Task.CompletedTask; };
+        Assert.Equal(DuelStatus.Applied, (await fixture.A.Act(new(DuelAction.Draw))).Status);
+        await hold.Entered.WaitAsync(TimeSpan.FromSeconds(8), Stop);
+        await hold.Canceled.WaitAsync(TimeSpan.FromSeconds(8), Stop);
+        await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(8), Stop);
+        var kept = await fixture.A.Sync();
+        Assert.False(kept.Opponent!.Online);
+        Assert.Single(kept.Self.Hand);
+        var replacement = await fixture.Open(fixture.B.UserId, fixture.B.DeckId);
+        var restored = await replacement.Resume(fixture.Code, initial.Generation);
+        Assert.True(restored.Self.Online);
+        Assert.Single(restored.Opponent!.Hand);
+        Assert.Equal(kept.Log, restored.Log);
+    }
+
     private sealed class TestCaller(string connectionId, ClaimsPrincipal principal) : HubCallerContext, IDisposable
     {
         private readonly CancellationTokenSource _closed = new();
+        private readonly TaskCompletionSource _closedEvent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task Closed => _closedEvent.Task;
         public override string ConnectionId => connectionId;
         public override string? UserIdentifier => null;
         public override ClaimsPrincipal User => principal;
         public override IDictionary<object, object?> Items { get; } = new Dictionary<object, object?>();
         public override IFeatureCollection Features { get; } = new FeatureCollection();
         public override CancellationToken ConnectionAborted => _closed.Token;
-        public override void Abort() => _closed.Cancel();
+        public override void Abort()
+        {
+            _closed.Cancel();
+            _closedEvent.TrySetResult();
+        }
         public void Dispose() => _closed.Dispose();
     }
 
     private sealed class DeliveryProbe : IHubContext<GameHub>, IHubClients
     {
+        public sealed class HoldPoint(string id, Func<DuelView, bool> predicate)
+        {
+            private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            private readonly TaskCompletionSource _canceled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public Task Entered => _entered.Task;
+            public Task Canceled => _canceled.Task;
+            public async Task WaitAsync(string connection, DuelView view, CancellationToken cancellationToken)
+            {
+                if (id != connection || !predicate(view)) return;
+                _entered.TrySetResult();
+                try { await Task.Delay(Timeout.Infinite, cancellationToken); }
+                finally { if (cancellationToken.IsCancellationRequested) _canceled.TrySetResult(); }
+            }
+        }
+
         public string? FailFor { get; set; }
-        public Dictionary<string, DuelView> LastView { get; } = [];
+        private HoldPoint? _hold;
+        private readonly Channel<(string Connection, DuelView View)> _received = Channel.CreateUnbounded<(string, DuelView)>();
+        public System.Collections.Concurrent.ConcurrentQueue<(string Connection, DuelView View)> Sent { get; } = new();
+        public HoldPoint Hold(string id, Func<DuelView, bool> predicate) => _hold = new HoldPoint(id, predicate);
+        public async Task<DuelView> WaitForAsync(string id, long revision)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Stop);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            while (true)
+            {
+                var (connection, view) = await _received.Reader.ReadAsync(timeout.Token);
+                if (connection == id && view.Revision >= revision) return view;
+            }
+        }
         IHubClients IHubContext<GameHub>.Clients => this;
         IGroupManager IHubContext<GameHub>.Groups => throw new NotSupportedException();
         public IClientProxy Client(string connectionId) => new ClientProbe(this, connectionId);
@@ -186,12 +282,14 @@ public class DuelIntegrityTests
 
         private sealed class ClientProbe(DeliveryProbe probe, string connectionId) : IClientProxy
         {
-            public Task SendCoreAsync(string method, object?[] args, CancellationToken cancellationToken = default)
+            public async Task SendCoreAsync(string method, object?[] args, CancellationToken cancellationToken = default)
             {
                 if (connectionId == probe.FailFor) throw new IOException("Synthetic delivery failure.");
                 Assert.Equal("UpdateMatch", method);
-                probe.LastView[connectionId] = Assert.IsType<DuelView>(Assert.Single(args));
-                return Task.CompletedTask;
+                var snapshot = Assert.IsType<DuelView>(Assert.Single(args));
+                if (probe._hold is { } hold) await hold.WaitAsync(connectionId, snapshot, cancellationToken);
+                probe.Sent.Enqueue((connectionId, snapshot));
+                probe._received.Writer.TryWrite((connectionId, snapshot));
             }
         }
     }

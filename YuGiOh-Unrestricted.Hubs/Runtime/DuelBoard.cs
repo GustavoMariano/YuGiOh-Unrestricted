@@ -138,7 +138,10 @@ internal sealed class DuelSeat(int number, Guid userId, string name)
     public Guid UserId { get; } = userId;
     public string Name { get; set; } = name;
     public HubCallerContext? Connection { get; set; }
+    public long Generation { get; set; }
+    public DateTimeOffset? ReconnectUntil { get; set; }
     public long NextSequence { get; set; } = 1;
+    public DuelReceipt? LastCommand { get; set; }
     public int Life { get; set; } = 8000;
     public Guid? SelectedDeckId { get; set; }
     public bool Ready { get; set; }
@@ -156,7 +159,8 @@ internal sealed class DuelSeat(int number, Guid userId, string name)
     public DuelPlayerView Project(bool owner) => new(Number, Name, Connection is not null, Life, Ready, AllowOpponent,
         Zones[ZoneType.Hand].ProjectCards(owner), Zones[ZoneType.Deck].ProjectCards(owner),
         Zones[ZoneType.Graveyard].ProjectCards(owner), Zones[ZoneType.FieldMonster].ProjectSlots(owner),
-        Zones[ZoneType.FieldSpellTrap].ProjectSlots(owner), Zones[ZoneType.FieldMagic].ProjectSlots(owner)[0]);
+        Zones[ZoneType.FieldSpellTrap].ProjectSlots(owner), Zones[ZoneType.FieldMagic].ProjectSlots(owner)[0],
+        Connection is not null ? DuelPresence.Connected : ReconnectUntil is not null ? DuelPresence.Reconnecting : DuelPresence.Disconnected);
 }
 
 internal sealed record DuelPlan(DuelCommand Command, DuelSeat Actor, DuelSeat Affected, DuelZone Source,

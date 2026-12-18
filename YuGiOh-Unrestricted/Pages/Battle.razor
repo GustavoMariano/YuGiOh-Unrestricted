@@ -7,9 +7,13 @@
 @inject SessionStore Sessions
 @inject MatchSeats Seats
 @inject IDeckService DecksSvc
+@inject DuelCircuitPresence CircuitPresence
+@inject YuGiOh_Unrestricted.Hubs.Runtime.IMatchRuntime Runtime
 @using YuGiOh_Unrestricted.Core.Services
 
 <h3>Battle: @Code</h3>
+@if (link is not null && link.Ready) { <small class="duel-presence">Connected</small> }
+else if (view is not null) { <small class="duel-presence">Waiting for the battle connection</small> }
 @if (!string.IsNullOrEmpty(feedback)) { <p role="status">@feedback</p> }
 @if (view is null)
 {
@@ -20,6 +24,7 @@
 }
 else if (!view.Started)
 {
+    <fieldset class="duel-controls" disabled="@(!CanSend)">
     <h4>Select your deck</h4>
     @if (decks.Count == 0) { <p>No decks found. <a href="/decks">Go to Decks</a></p> }
     @foreach (var deck in decks)
@@ -29,6 +34,7 @@ else if (!view.Started)
     }
     <button class="btn" disabled="@(busy || view.Self.Ready || view.Self.Deck.Length == 0)" @onclick="() => Send(new(DuelAction.Ready))">@(view.Self.Ready ? "Waiting..." : "Ready")</button>
     <p>You: @(view.Self.Ready ? "Ready" : "Not ready") · Opponent: @(view.Opponent?.Ready == true ? "Ready" : "Not ready")</p>
+    </fieldset>
 }
 else
 {
@@ -38,6 +44,7 @@ else
     }
     else
     {
+        <fieldset class="duel-controls" disabled="@(!CanSend)">
         <label class="duel-panel" style="display:block">
             <input type="checkbox" checked="@view.Self.AllowOpponent" disabled="@busy" @onchange="TogglePermission" />
             Allow all opponent actions without requesting authorization
@@ -181,6 +188,7 @@ else
         {
             <button class="btn" @onclick="() => confirmEnd = true">End duel</button>
         }
+        </fieldset>
     }
     <DuelLog Entries="view.Log" Self="view.Self.Seat" />
 }
@@ -189,13 +197,9 @@ else
     [Parameter] public string? Code { get; set; }
     [SupplyParameterFromQuery(Name = "code")] public string? QueryCode { get; set; }
 
-    private readonly CancellationTokenSource lifetime = new();
-    private HubConnection? hub;
     private DuelView? view;
     private List<Deck> decks = [];
-    private long nextSequence = 1;
     private string? feedback;
-    private bool busy;
     private bool placing;
     private bool faceDown;
     private bool defense;
@@ -204,82 +208,6 @@ else
     private (int Seat, ZoneType Zone)? openZone;
     private (int Seat, ZoneType Zone, Guid Reference)? selected;
     private readonly HashSet<Guid> chosen = [];
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-        var code = MatchSeats.Normalize(Code ?? QueryCode);
-        if (code.Length == 0) return;
-        try
-        {
-            var actor = await Sessions.ValidateAsync((await Authentication.GetAuthenticationStateAsync()).User, lifetime.Token);
-            var address = Credentials.HubAddress();
-            if (actor is null || address is null || await Seats.FindAsync(code, actor.UserId, lifetime.Token) is null)
-            {
-                feedback = "Battle is unavailable to this account.";
-                return;
-            }
-            decks = await DecksSvc.GetUserDecksAsync(actor.UserId);
-            lifetime.Token.ThrowIfCancellationRequested();
-            hub = new HubConnectionBuilder().WithUrl(address, options => options.AccessTokenProvider = async () =>
-                await Credentials.IssueAsync((await Authentication.GetAuthenticationStateAsync()).User, lifetime.Token))
-                .WithAutomaticReconnect().Build();
-            hub.On<DuelView>("UpdateMatch", update => InvokeAsync(() => Update(update)));
-            hub.Reconnecting += _ => InvokeAsync(() => ClearConnection("Reconnecting to the battle…"));
-            hub.Reconnected += async _ =>
-            {
-                await hub.InvokeAsync("JoinBattle", code, lifetime.Token);
-                await InvokeAsync(() => { feedback = null; StateHasChanged(); });
-            };
-            hub.Closed += _ => lifetime.IsCancellationRequested ? Task.CompletedTask :
-                InvokeAsync(() => ClearConnection("The battle connection ended. Reopen the battle from the lobby."));
-            await hub.StartAsync(lifetime.Token);
-            await hub.InvokeAsync("JoinBattle", code, lifetime.Token);
-        }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        catch (Exception error) when (error is Microsoft.AspNetCore.SignalR.HubException or HttpRequestException or InvalidOperationException)
-        {
-            feedback = "Battle is unavailable to this account.";
-        }
-        finally { if (!lifetime.IsCancellationRequested) StateHasChanged(); }
-    }
-
-    private void Update(DuelView update)
-    {
-        if (lifetime.IsCancellationRequested || (view is not null && update.Revision <= view.Revision)) return;
-        view = update;
-        nextSequence = Math.Max(nextSequence, update.NextSequence);
-        if (SelectedCard is null) CloseCard();
-        if (openZone is { } area && Player(area.Seat) is { } player)
-            chosen.IntersectWith(Cards(player, area.Zone).Where(card => card.Details is null).Select(card => card.Reference));
-        StateHasChanged();
-    }
-
-    private async Task Send(DuelCommand command)
-    {
-        if (busy || view is null || hub?.State != HubConnectionState.Connected) return;
-        busy = true;
-        try
-        {
-            var result = await hub.InvokeAsync<DuelResult>("Execute", command with { Sequence = nextSequence }, lifetime.Token);
-            nextSequence = Math.Max(nextSequence, result.NextSequence);
-            feedback = result.Message;
-        }
-        catch (Exception error) when (error is Microsoft.AspNetCore.SignalR.HubException or InvalidOperationException or OperationCanceledException)
-        {
-            feedback = "The command could not be completed. Check the battle connection.";
-        }
-        finally { busy = false; }
-    }
-
-    private void ClearConnection(string message)
-    {
-        view = null;
-        nextSequence = 1;
-        feedback = message;
-        CloseZone();
-        StateHasChanged();
-    }
 
     private DuelPlayerView? Player(int seat) => view?.Self.Seat == seat ? view.Self : view?.Opponent?.Seat == seat ? view.Opponent : null;
     private string SeatName(int seat) => Player(seat)?.Name ?? $"Player {seat}";
@@ -316,10 +244,4 @@ else
         CloseCard();
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await lifetime.CancelAsync();
-        if (hub is not null) await hub.DisposeAsync();
-        lifetime.Dispose();
-    }
 }
