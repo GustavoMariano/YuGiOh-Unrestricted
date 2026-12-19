@@ -84,8 +84,7 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
     {
         await using var db = await contexts.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var d = await db.Decks.Include(d => d.Cards).SingleOrDefaultAsync(d => d.Id == deckId && d.UserId == userId)
-            ?? throw new DeckUnavailableException();
+        var d = await LoadOwnedCompositionAsync(db, userId, deckId);
         if (!DeckRules.CanAddCard(d, cardId) || !await db.Cards.AnyAsync(c => c.Id == cardId)) return false;
 
         var dc = d.Cards.FirstOrDefault(x => x.CardId == cardId);
@@ -108,8 +107,7 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
     {
         await using var db = await contexts.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var d = await db.Decks.Include(d => d.Cards).SingleOrDefaultAsync(d => d.Id == deckId && d.UserId == userId)
-            ?? throw new DeckUnavailableException();
+        var d = await LoadOwnedCompositionAsync(db, userId, deckId);
 
         var dc = d.Cards.FirstOrDefault(x => x.CardId == cardId);
         if (dc == null) return;
@@ -121,6 +119,10 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
     }
+
+    private static async Task<Deck> LoadOwnedCompositionAsync(GameDbContext db, Guid userId, Guid deckId) =>
+        await db.Decks.Include(deck => deck.Cards).SingleOrDefaultAsync(deck => deck.Id == deckId && deck.UserId == userId)
+        ?? throw new DeckUnavailableException();
 
     private static IQueryable<Deck> DecksWithCards(GameDbContext db) => db.Decks.Include(d => d.Cards).ThenInclude(dc => dc.Card);
 }

@@ -162,33 +162,3 @@ internal sealed class DuelSeat(int number, Guid userId, string name)
         Zones[ZoneType.FieldSpellTrap].ProjectSlots(owner), Zones[ZoneType.FieldMagic].ProjectSlots(owner)[0],
         Connection is not null ? DuelPresence.Connected : ReconnectUntil is not null ? DuelPresence.Reconnecting : DuelPresence.Disconnected);
 }
-
-internal sealed record DuelPlan(DuelCommand Command, DuelSeat Actor, DuelSeat Affected, DuelZone Source,
-    DuelZone? Destination, DuelCard[] Cards, string Summary)
-{
-    private readonly long _sourceRevision = Source.Revision;
-    private readonly long? _destinationRevision = Destination?.Revision;
-    private readonly Guid[] _references = Cards.Select(c => c.Reference).ToArray();
-
-    public bool IsCurrent => _sourceRevision == Source.Revision && _destinationRevision == Destination?.Revision && CardsStillPresent;
-    public bool CardsStillPresent => Cards.Select(c => c.Reference).SequenceEqual(_references) && Cards.All(Source.Cards.Contains);
-
-    public bool SameAction(DuelPlan other) => Command.Action == other.Command.Action &&
-        Source == other.Source && Destination == other.Destination && _references.ToHashSet().SetEquals(other._references) &&
-        (Command.Action switch
-        {
-            DuelAction.Move => Command.Slot == other.Command.Slot && Command.DeckPosition == other.Command.DeckPosition &&
-                Command.Enabled == other.Command.Enabled && Command.Defense == other.Command.Defense,
-            DuelAction.Flip or DuelAction.Reveal or DuelAction.Position => Command.Enabled == other.Command.Enabled,
-            _ => true
-        });
-}
-
-internal sealed class DuelPermission(Guid id, DuelPlan plan)
-{
-    public Guid Id { get; } = id;
-    public DuelPlan Plan { get; } = plan;
-    public PermissionStatus Status { get; set; }
-
-    public PermissionView Project() => new(Id, Plan.Actor.Number, Plan.Affected.Number, Plan.Command.Action, Plan.Summary, Status);
-}

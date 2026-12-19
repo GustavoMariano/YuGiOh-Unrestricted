@@ -182,7 +182,7 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
                 return Applied(actor);
         }
 
-        var plan = Plan(actor, command);
+        var plan = DuelPlan.Create(Seats, actor, command);
         if (plan is null && command.Action == DuelAction.Draw &&
             Seats.Any(s => (s.Number == command.Target || (command.Target == 0 && s == actor)) && s.Zones[ZoneType.Deck].Cards.Count == 0))
             return Rejected(actor, "That deck is empty.");
@@ -249,58 +249,6 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
 
     private bool CanStart(DuelSeat actor) => Seats.Count == 2 && Seats.All(s => s.Connection is not null && (s == actor || s.Ready));
 
-    private DuelPlan? Plan(DuelSeat actor, DuelCommand cmd)
-    {
-        var target = cmd.Target == 0 ? actor : Seats.Find(s => s.Number == cmd.Target);
-        if (target is null) return null;
-        var deck = target.Zones[ZoneType.Deck];
-        switch (cmd.Action)
-        {
-            case DuelAction.Draw:
-                return deck.Cards.FirstOrDefault() is { } top
-                    ? new(cmd, actor, target, deck, target.Zones[ZoneType.Hand], [top], $"draw one card from {target.Name}'s deck") : null;
-            case DuelAction.Shuffle:
-                return new(cmd, actor, target, deck, null, [], $"shuffle {target.Name}'s deck");
-            case DuelAction.View:
-                return PlanView(actor, target, cmd);
-            case DuelAction.Move or DuelAction.Flip or DuelAction.Position or DuelAction.Reveal:
-                foreach (var owner in Seats)
-                foreach (var zone in owner.Zones.Values)
-                {
-                    var card = zone.Cards.OfType<DuelCard>().FirstOrDefault(c => c.ReferenceFor(owner == actor, zone.Type) == cmd.Reference);
-                    if (card is null) continue;
-                    var affected = owner == actor && cmd.Action == DuelAction.Move ? target : owner;
-                    if (cmd.Action != DuelAction.Move)
-                    {
-                        if (zone.Type == ZoneType.Deck || (cmd.Action == DuelAction.Position && !DuelZones.IsField(zone.Type)) ||
-                            (cmd.Action == DuelAction.Reveal && zone.Type != ZoneType.Hand)) return null;
-                        var operation = cmd.Action switch { DuelAction.Flip => "flip a card", DuelAction.Position => "change a card's position", _ => "change a card's visibility" };
-                        return new(cmd, actor, affected, zone, null, [card], $"{operation} in {owner.Name}'s {ZoneName(zone.Type)}");
-                    }
-                    if (!target.Zones.TryGetValue(cmd.Zone, out var destination) || !destination.CanInsert(cmd.Slot)) return null;
-                    return new(cmd, actor, affected, zone, destination, [card],
-                        $"move a card from {owner.Name}'s {ZoneName(zone.Type)} to {target.Name}'s {ZoneName(destination.Type)}");
-                }
-                break;
-        }
-        return null;
-    }
-
-    private static DuelPlan? PlanView(DuelSeat actor, DuelSeat target, DuelCommand command)
-    {
-        if (actor == target || !target.Zones.TryGetValue(command.Zone, out var zone)) return null;
-        var cards = zone.Cards.OfType<DuelCard>().ToArray();
-        if (command.Selection is { } selection)
-        {
-            var references = selection.ToHashSet();
-            cards = cards.Where(c => references.Contains(c.ReferenceFor(false, zone.Type))).ToArray();
-            if (cards.Length != selection.Length) return null;
-        }
-        else if (zone.Type is not (ZoneType.Deck or ZoneType.Hand)) return null;
-        if (!cards.Any(c => !c.IsPublic(zone.Type))) return null;
-        return new(command, actor, target, zone, null, cards, $"view {cards.Length} card(s) in {target.Name}'s {ZoneName(zone.Type)}");
-    }
-
     private DuelResult Decide(DuelSeat actor, DuelCommand cmd)
     {
         var request = _requests.Find(r => r.Id == cmd.Reference);
@@ -346,7 +294,7 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         {
             case DuelAction.View:
                 _views.Add(Guid.NewGuid(), plan);
-                Log(plan.Actor, $"Opened a shared view of {plan.Cards.Length} card(s) in {ZoneName(plan.Source.Type)}.");
+                Log(plan.Actor, $"Opened a shared view of {plan.Cards.Length} card(s) in {DuelPlan.ZoneName(plan.Source.Type)}.");
                 return true;
             case DuelAction.Shuffle:
                 plan.Source.PrepareShuffle(_random).Apply();
@@ -390,12 +338,6 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
             Log(seat, "Ended a shared card view.");
         }
     }
-
-    private static string ZoneName(ZoneType type) => type switch
-    {
-        ZoneType.FieldMonster => "monster field", ZoneType.FieldSpellTrap => "spell/trap field", ZoneType.FieldMagic => "field zone",
-        _ => type.ToString().ToLowerInvariant()
-    };
 
     private void Log(DuelSeat actor, string message) => _log.Add(new(_log.Count + 1, clock.GetUtcNow(), actor.Number, actor.Name, message));
     private static DuelResult Applied(DuelSeat actor) => new(DuelStatus.Applied, actor.NextSequence, "Action completed.");
