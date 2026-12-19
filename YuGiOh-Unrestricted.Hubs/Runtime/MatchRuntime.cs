@@ -14,6 +14,7 @@ public interface IMatchRuntime
 {
     Task<DuelView> AttachAsync(MatchRoster room, Guid userId, HubCallerContext connection, long? generation = null);
     Task<DuelView> SyncAsync(MatchRoster room, Guid userId, HubCallerContext connection);
+    Task<DuelLogRange> ReadLogAsync(MatchRoster room, Guid userId, HubCallerContext connection, long after);
     Task<DuelResult> ExecuteAsync(MatchRoster room, Guid userId, HubCallerContext connection, DuelCommand command);
     Task DetachAsync(Guid roomId, string connectionId);
     Task LeavePageAsync(Guid roomId, Guid userId, long generation, string connectionId, bool reconnecting);
@@ -102,8 +103,9 @@ public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory 
         try
         {
             var revision = duel.Revision;
-            var seat = await ValidateAsync(duel, roster, userId, connection);
-            await DropInvalidAsync(room);
+            var seat = FindSeat(duel, roster, userId);
+            RequireBinding(seat, connection);
+            await RevalidateBoundAsync(room, seat, connection);
             if (duel.Revision != revision) Publish(room);
             RequireBinding(seat, connection);
             return duel.Project(seat);
@@ -119,11 +121,11 @@ public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory 
         try
         {
             var revision = duel.Revision;
-            var seat = await ValidateAsync(duel, roster, userId, connection);
+            var seat = FindSeat(duel, roster, userId);
             RequireBinding(seat, connection);
             var deck = duel.NeedsDeck(seat, command) ? await LoadDeckAsync(userId, command.Reference, connection.ConnectionAborted) : null;
             // Include the requester's live session when the affected seat approves an action.
-            await DropInvalidAsync(room);
+            await RevalidateBoundAsync(room, seat, connection);
             if (duel.Revision != revision) Publish(room);
             RequireBinding(seat, connection);
 
@@ -133,6 +135,21 @@ public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory 
                 : duel.Execute(seat, command, deck);
             if (duel.Revision != revision) Publish(room);
             return result;
+        }
+        finally { duel.Gate.Release(); }
+    }
+
+    public async Task<DuelLogRange> ReadLogAsync(MatchRoster roster, Guid userId, HubCallerContext connection, long after)
+    {
+        var room = GetJoined(roster);
+        var duel = room.Duel;
+        await duel.Gate.WaitAsync(connection.ConnectionAborted);
+        try
+        {
+            var seat = await ValidateAsync(duel, roster, userId, connection);
+            RequireBinding(seat, connection);
+            if (after < 0 || after > duel.LogCount) throw new HubException("Invalid duel history cursor.");
+            return duel.LogAfter(seat, (int)after);
         }
         finally { duel.Gate.Release(); }
     }
@@ -225,8 +242,14 @@ public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory 
 
     private async Task<DuelSeat> ValidateAsync(DuelState duel, MatchRoster room, Guid userId, HubCallerContext connection)
     {
-        if ((await delivery.ValidateAsync(connection))?.UserId != userId || !duel.UpdateRoster(room))
+        if ((await delivery.ValidateAsync(connection))?.UserId != userId)
             throw new HubException(Unavailable);
+        return FindSeat(duel, room, userId);
+    }
+
+    private static DuelSeat FindSeat(DuelState duel, MatchRoster room, Guid userId)
+    {
+        if (!duel.UpdateRoster(room)) throw new HubException(Unavailable);
         return duel.Seats.Find(seat => seat.UserId == userId) ?? throw new HubException(Unavailable);
     }
 
@@ -236,10 +259,20 @@ public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory 
             throw new HubException(Replaced);
     }
 
-    private async Task DropInvalidAsync(Room room)
+    private async Task RevalidateBoundAsync(Room room, DuelSeat actor, HubCallerContext connection)
+    {
+        // Keep a fresh under-gate check for each seat. Validate the actor after any deck load or peer lookup.
+        await DropInvalidAsync(room, actor);
+        if ((await delivery.ValidateAsync(connection))?.UserId == actor.UserId) return;
+        Disconnect(room, actor, reconnecting: false);
+        Publish(room);
+        throw new HubException("Session expired or revoked.");
+    }
+
+    private async Task DropInvalidAsync(Room room, DuelSeat? except = null)
     {
         foreach (var seat in room.Duel.Seats)
-            if (seat.Connection is { } connection && await delivery.ValidateAsync(connection) is null)
+            if (seat != except && seat.Connection is { } connection && await delivery.ValidateAsync(connection) is null)
                 Disconnect(room, seat, reconnecting: connection.ConnectionAborted.IsCancellationRequested);
     }
 
@@ -258,7 +291,7 @@ public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory 
     {
         foreach (var link in room.Deliveries.Values) link.Invalidate(room.Duel.Revision);
         foreach (var seat in room.Duel.Seats)
-            if (room.Deliveries.TryGetValue(seat.Number, out var link)) link.Publish(room.Duel.Project(seat));
+            if (room.Deliveries.TryGetValue(seat.Number, out var link)) link.Publish(room.Duel.ProjectUpdate(seat));
     }
 
     private async Task RunDeliveryAsync(Guid roomId, string connectionId, DuelDelivery link)

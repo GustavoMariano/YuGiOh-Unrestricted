@@ -48,14 +48,29 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         return true;
     }
 
-    public DuelView Project(DuelSeat viewer) => new(code, Revision, viewer.NextSequence, _phase != Phase.Preparing, _phase == Phase.Finished,
+    public int LogCount => _log.Count;
+
+    public DuelView Project(DuelSeat viewer) => Project(viewer, _log.ToArray());
+
+    public DuelView ProjectUpdate(DuelSeat viewer) => Project(viewer, CopyLog(Math.Max(0, _log.Count - 24), 24));
+
+    public DuelLogRange LogAfter(DuelSeat viewer, int after) => new(code, viewer.Generation, _log.Count, CopyLog(after, 256));
+
+    private DuelLogEntry[] CopyLog(int after, int limit)
+    {
+        var records = new DuelLogEntry[Math.Min(limit, _log.Count - after)];
+        _log.CopyTo(after, records, 0, records.Length);
+        return records;
+    }
+
+    private DuelView Project(DuelSeat viewer, DuelLogEntry[] log) => new(code, Revision, viewer.NextSequence, _phase != Phase.Preparing, _phase == Phase.Finished,
         viewer.Project(true), Seats.Find(s => s != viewer)?.Project(false), _coin, _dice,
         _requests.Where(r => r.Status == PermissionStatus.Pending).Concat(
             _requests.Where(r => r.Status != PermissionStatus.Pending).TakeLast(12)).Select(r => r.Project()).ToArray(),
         _views.Select(pair => new SharedView(pair.Key, pair.Value.Actor.Number, pair.Value.Affected.Number,
             pair.Value.Summary, pair.Value.Actor == viewer
                 ? pair.Value.Cards.OrderBy(c => c.HiddenReference).Select(c => c.Details).ToArray() : null)).ToArray(),
-        _log.ToArray(), viewer.Generation, viewer.LastCommand);
+        log, viewer.Generation, viewer.LastCommand, _log.Count);
 
     public void Changed()
     {

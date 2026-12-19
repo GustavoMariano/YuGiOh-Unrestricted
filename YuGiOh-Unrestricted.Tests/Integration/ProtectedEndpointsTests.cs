@@ -18,6 +18,7 @@ public class ProtectedEndpointsTests
     public async Task AnonymousPostIsRejected(string path)
     {
         await using var host = new ApplicationTests.TestHost();
+        await host.MigrateAsync(Stop);
         using var client = host.CreateHttpsClient();
         using var response = await client.PostAsync(path, new FormUrlEncodedContent([]), Stop);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);

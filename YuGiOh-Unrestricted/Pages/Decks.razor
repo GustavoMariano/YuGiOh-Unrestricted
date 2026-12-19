@@ -4,8 +4,6 @@
 @inject SessionStore Sessions
 @inject IDeckService DecksSvc
 @inject NavigationManager Nav
-@using YuGiOh_Unrestricted.Core.Models
-@using YuGiOh_Unrestricted.Core.Services
 
 <h3>Your Decks</h3>
 
@@ -19,7 +17,7 @@ else
         @foreach (var d in decks)
         {
             <div style="border:1px solid #666; padding:10px; width:260px;">
-                <strong>@d.Name</strong> (<span>@DeckRules.TotalCards(d)</span>/50)
+                <strong>@d.Name</strong> (<span>@d.CardCount</span>/50)
                 <div style="margin-top:8px;">
                     <!-- Abrir DeckBuilder direto -->
                     <NavLink class="btn" href="@($"/deckbuilder/{d.Id}")">Open</NavLink>
@@ -41,7 +39,7 @@ else
 }
 
 @code {
-    private List<Deck>? decks;
+    private List<DeckSummary>? decks;
 
     protected override async Task OnInitializedAsync()
     {
@@ -49,6 +47,6 @@ else
         if (identity is null)
             Nav.NavigateTo("/login", forceLoad: true);
         else
-            decks = await DecksSvc.GetUserDecksAsync(identity.UserId);
+            decks = await DecksSvc.ListSummariesAsync(identity.UserId, CancellationToken.None);
     }
 }

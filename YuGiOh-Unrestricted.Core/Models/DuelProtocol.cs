@@ -26,6 +26,8 @@ public sealed record DuelPlayerView(int Seat, string Name, bool Online, int Life
 public sealed record PermissionView(Guid Id, int RequestedBy, int Affected, DuelAction Action, string Summary, PermissionStatus Status);
 public sealed record SharedView(Guid Id, int RequestedBy, int Affected, string Summary, CardDetails[]? Cards);
 public sealed record DuelLogEntry(long Number, DateTimeOffset Time, int Seat, string Name, string Message);
+public sealed record DuelLogRange(string Code, long Generation, long Through, DuelLogEntry[] Entries);
 public sealed record DuelView(string Code, long Revision, long NextSequence, bool Started, bool Finished,
     DuelPlayerView Self, DuelPlayerView? Opponent, string Coin, int? Dice,
-    PermissionView[] Requests, SharedView[] Views, DuelLogEntry[] Log, long Generation = 0, DuelReceipt? LastCommand = null);
+    PermissionView[] Requests, SharedView[] Views, DuelLogEntry[] Log, long Generation = 0, DuelReceipt? LastCommand = null,
+    long LogThrough = 0);

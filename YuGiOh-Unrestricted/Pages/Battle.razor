@@ -9,7 +9,6 @@
 @inject IDeckService DecksSvc
 @inject DuelCircuitPresence CircuitPresence
 @inject YuGiOh_Unrestricted.Hubs.Runtime.IMatchRuntime Runtime
-@using YuGiOh_Unrestricted.Core.Services
 
 <h3>Battle: @Code</h3>
 @if (link is not null && link.Ready) { <small class="duel-presence">Connected</small> }
@@ -29,7 +28,7 @@ else if (!view.Started)
     @if (decks.Count == 0) { <p>No decks found. <a href="/decks">Go to Decks</a></p> }
     @foreach (var deck in decks)
     {
-        var total = DeckRules.TotalCards(deck);
+        var total = deck.CardCount;
         <button class="btn" disabled="@(busy || total == 0)" @onclick="() => Send(new(DuelAction.SelectDeck, Reference: deck.Id))">@deck.Name (@total)</button>
     }
     <button class="btn" disabled="@(busy || view.Self.Ready || view.Self.Deck.Length == 0)" @onclick="() => Send(new(DuelAction.Ready))">@(view.Self.Ready ? "Waiting..." : "Ready")</button>
@@ -190,7 +189,10 @@ else
         }
         </fieldset>
     }
-    <DuelLog Entries="view.Log" Self="view.Self.Seat" />
+    @if (link is not null)
+    {
+        <DuelLog @key="link" Entries="link.History.Entries" Self="view.Self.Seat" />
+    }
 }
 
 @code {
@@ -198,7 +200,7 @@ else
     [SupplyParameterFromQuery(Name = "code")] public string? QueryCode { get; set; }
 
     private DuelView? view;
-    private List<Deck> decks = [];
+    private List<DeckSummary> decks = [];
     private string? feedback;
     private bool placing;
     private bool faceDown;

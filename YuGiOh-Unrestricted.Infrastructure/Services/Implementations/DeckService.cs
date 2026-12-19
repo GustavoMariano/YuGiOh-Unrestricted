@@ -8,6 +8,14 @@ namespace YuGiOh_Unrestricted.Infrastructure.Services.Implementations;
 
 public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckService
 {
+    public async Task<List<DeckSummary>> ListSummariesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        return await db.Decks.AsNoTracking().Where(deck => deck.UserId == userId).OrderBy(deck => deck.Name)
+            .Select(deck => new DeckSummary(deck.Id, deck.Name, deck.Cards.Sum(entry => (long)entry.Count)))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<Deck>> GetUserDecksAsync(Guid userId)
     {
         await using var db = await contexts.CreateDbContextAsync();

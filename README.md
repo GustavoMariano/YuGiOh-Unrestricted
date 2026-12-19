@@ -44,9 +44,15 @@ dotnet ef database update --project YuGiOh-Unrestricted.Infrastructure --startup
 dotnet run --project YuGiOh-Unrestricted --launch-profile http --no-build
 ```
 
-Open [the local site](http://localhost:5294). From Bash, set `export ConnectionStrings__Default="Data Source=$PWD/YuGiOh-Unrestricted/game.local.db"` and use the same `dotnet` commands with `"$ConnectionStrings__Default"` as the connection argument. The server starts without applying migrations. The catalogue starts empty. Keep local databases and backups out of Git. Previously tracked databases can still be present in Git history.
+Open [the local site](http://localhost:5294). From Bash, set `export ConnectionStrings__Default="Data Source=$PWD/YuGiOh-Unrestricted/game.local.db"` and use the same `dotnet` commands with `"$ConnectionStrings__Default"` as the connection argument. At startup, the server verifies the migration history and required tables and columns. It reports the database path if verification fails. Apply migrations explicitly before starting. The catalogue starts empty. Keep local databases and backups out of Git. Previously tracked databases can still be present in Git history.
 
-Run `dotnet test --solution YuGiOh-Unrestricted.sln` from the root. The xUnit suite uses isolated SQLite and an ASP.NET Core test host. Account/session protections and multiplayer integrity require further work before public deployment. See the [Task 01 report](docs/tarefa-01-modernizacao.md).
+Run `dotnet test --solution YuGiOh-Unrestricted.sln` from the root with `--configuration Debug` or `--configuration Release`. The current baseline is **134 passing tests in Debug and 134 in Release**.
+
+Use temporary SQLite databases for tests and benchmarks. The application's `YuGiOh-Unrestricted/game.db` contains three users and 321 cards and is reserved for normal application use. The xUnit suite uses an isolated ASP.NET Core test host. Account/session protections and multiplayer integrity require further work before public deployment. See the [Task 01 report](docs/tarefa-01-modernizacao.md).
+
+## Account credentials
+
+New nicknames and passwords require at least three Unicode characters. Letters, numbers and symbols work on their own or in any combination. New nicknames have a 32 UTF-16 unit limit and exclude control characters and leading or trailing whitespace. Passwords support up to 128 Unicode characters, including spaces. Existing nicknames still sign in by exact match.
 
 ---
 

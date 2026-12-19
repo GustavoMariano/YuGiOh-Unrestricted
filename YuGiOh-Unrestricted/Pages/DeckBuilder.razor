@@ -1,5 +1,6 @@
 @page "/deckbuilder/{DeckId:guid}"
 @attribute [Authorize]
+@implements IDisposable
 @inject AuthenticationStateProvider Authentication
 @inject SessionStore Sessions
 @inject IDeckService DecksSvc
@@ -96,6 +97,7 @@ else
                         {
                             <input type="hidden" name="type" value="@filterTypeText" />
                         }
+                        <input type="hidden" name="page" value="@pageNumber" />
                         <button type="submit">Close</button>
                     </form>
                 </div>
@@ -123,7 +125,7 @@ else
     {
         <p style="color:gray; margin-top:6px;">No search performed yet.</p>
     }
-    else if (results.Count == 0)
+    else if (results.Items.Length == 0)
     {
         <p style="color:tomato; margin-top:6px;">No cards found.</p>
     }
@@ -131,9 +133,9 @@ else
     {
         <h5 style="margin-top:14px;">Search Results</h5>
         <div style="display:flex; flex-wrap:wrap; gap:16px; margin-top:10px;">
-            @foreach (var c in results)
+            @foreach (var c in results.Items)
             {
-                <div style="border:1px solid #555; padding:8px; width:220px; text-align:center;">
+                <div @key="c.Id" style="border:1px solid #555; padding:8px; width:220px; text-align:center;">
                     <img src="@c.ImageUrl" alt="@c.Name" style="width:100%; height:auto;" />
                     <div style="margin-top:6px;"><strong>@c.Name</strong></div>
 
@@ -147,11 +149,20 @@ else
                         <input type="hidden" name="details" value="@c.Id" />
                         <input type="hidden" name="q" value="@searchTerm" />
                         <input type="hidden" name="type" value="@filterTypeText" />
+                        <input type="hidden" name="page" value="@pageNumber" />
                         <button type="submit">View Details</button>
                     </form>
                 </div>
             }
         </div>
+    }
+    @if (results is not null && (pageNumber > 1 || results.HasMore))
+    {
+        <nav aria-label="Card search pages" style="margin-top:12px;">
+            @if (pageNumber > 1) { <a class="btn" href="@PageUrl(pageNumber - 1)">Previous page</a> }
+            <span>Page @pageNumber</span>
+            @if (results.HasMore && pageNumber < MaxPage) { <a class="btn" href="@PageUrl(pageNumber + 1)">Next page</a> }
+        </nav>
     }
 }
 
@@ -161,54 +172,78 @@ else
     private Deck? deck;
     private string filterTypeText = "";
     private string searchTerm = "";
-    private List<Card>? results;
+    private const int MaxPage = int.MaxValue / CardSearchPage.Size;
+    private int pageNumber = 1;
+    private CardSearchPage? results;
     private Card? detailCard;
+    private CancellationTokenSource? request;
 
     protected override async Task OnParametersSetAsync()
     {
-        var actor = await Sessions.ValidateAsync((await Authentication.GetAuthenticationStateAsync()).User);
-        if (actor is null)
+        request?.Cancel();
+        using var operation = new CancellationTokenSource();
+        request = operation;
+        var cancellationToken = operation.Token;
+        try
         {
-            deck = null;
-            results = null;
-            detailCard = null;
-            Nav.NavigateTo("/login", forceLoad: true);
-            return;
+            var target = DeckId;
+            var query = QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
+            var actor = await Sessions.ValidateAsync((await Authentication.GetAuthenticationStateAsync()).User, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (actor is null)
+            {
+                deck = null;
+                results = null;
+                detailCard = null;
+                Nav.NavigateTo("/login", forceLoad: true);
+                return;
+            }
+
+            var loaded = await DecksSvc.GetDeckAsync(actor.UserId, target);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (loaded is null)
+            {
+                deck = null;
+                results = null;
+                detailCard = null;
+                return;
+            }
+
+            var typeText = query.TryGetValue("type", out var tVal) ? tVal.ToString() : "";
+            var term = query.TryGetValue("q", out var qVal) ? qVal.ToString() : "";
+            var page = query.TryGetValue("page", out var pVal) && int.TryParse(pVal, out var requestedPage)
+                ? Math.Clamp(requestedPage, 1, MaxPage) : 1;
+            CardSearchPage? found = null;
+            if (!string.IsNullOrWhiteSpace(term) || !string.IsNullOrWhiteSpace(typeText))
+            {
+                ECardType? type = Enum.TryParse<ECardType>(typeText, out var parsed) ? parsed : null;
+                found = await CardsSvc.SearchPageAsync(type, term, (page - 1) * CardSearchPage.Size, cancellationToken);
+            }
+
+            Card? detail = null;
+            if (query.TryGetValue("details", out var detStr) && Guid.TryParse(detStr, out var detId))
+            {
+                detail = loaded.Cards.Select(x => x.Card).FirstOrDefault(c => c.Id == detId);
+                if (detail is null && found?.Items.Any(card => card.Id == detId) == true)
+                    detail = await CardsSvc.GetCardAsync(detId);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            deck = loaded;
+            filterTypeText = typeText;
+            searchTerm = term;
+            pageNumber = page;
+            results = found;
+            detailCard = detail;
         }
-
-        deck = await DecksSvc.GetDeckAsync(actor.UserId, DeckId);
-        if (deck is null)
+        catch (OperationCanceledException) when (operation.IsCancellationRequested) { }
+        finally
         {
-            results = null;
-            detailCard = null;
-            return;
-        }
-
-        var uri = new Uri(Nav.Uri);
-        var query = QueryHelpers.ParseQuery(uri.Query);
-
-        filterTypeText = query.TryGetValue("type", out var tVal) ? tVal.ToString() : "";
-        searchTerm = query.TryGetValue("q", out var qVal) ? qVal.ToString() : "";
-
-        if (!string.IsNullOrWhiteSpace(searchTerm) || !string.IsNullOrWhiteSpace(filterTypeText))
-        {
-            ECardType? t = null;
-            if (!string.IsNullOrWhiteSpace(filterTypeText) && Enum.TryParse<ECardType>(filterTypeText, out var parsed))
-                t = parsed;
-
-            results = await CardsSvc.SearchAsync(t, searchTerm);
-        }
-        else
-        {
-            results = null;
-        }
-
-        detailCard = null;
-        if (query.TryGetValue("details", out var detStr) && Guid.TryParse(detStr, out var detId))
-        {
-            detailCard =
-                deck?.Cards.Select(x => x.Card).FirstOrDefault(c => c.Id == detId)
-                ?? results?.FirstOrDefault(c => c.Id == detId);
+            if (ReferenceEquals(request, operation)) request = null;
         }
     }
+
+    private string PageUrl(int page) => QueryHelpers.AddQueryString($"/deckbuilder/{DeckId}",
+        new Dictionary<string, string?> { ["q"] = searchTerm, ["type"] = filterTypeText, ["page"] = page.ToString() });
+
+    public void Dispose() => request?.Cancel();
 }

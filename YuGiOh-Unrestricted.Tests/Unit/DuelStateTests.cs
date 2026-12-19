@@ -10,6 +10,24 @@ namespace YuGiOh_Unrestricted.Tests.Unit;
 public class DuelStateTests
 {
     [Fact]
+    public void TheHistoryRecoveryRangeHasAFixedLimitAndPreservesAllEvents()
+    {
+        var room = new TestDuel();
+        room.Start([2]);
+        for (var i = 0; i < 600; i++) room.Act(room.A, new(DuelAction.Coin));
+        var update = room.State.ProjectUpdate(room.B);
+        var first = room.State.LogAfter(room.B, 0);
+        var second = room.State.LogAfter(room.B, 256);
+        var last = room.State.LogAfter(room.B, 512);
+        Assert.Equal(601, update.LogThrough);
+        Assert.Equal(24, update.Log.Length);
+        Assert.Equal(256, first.Entries.Length);
+        Assert.Equal(256, second.Entries.Length);
+        Assert.Equal(89, last.Entries.Length);
+        Assert.Equal(room.State.Project(room.B).Log, first.Entries.Concat(second.Entries).Concat(last.Entries));
+    }
+
+    [Fact]
     public void PreparationExpandsDistinctCopiesAndFailuresKeepThePreparedDeck()
     {
         var room = new TestDuel();

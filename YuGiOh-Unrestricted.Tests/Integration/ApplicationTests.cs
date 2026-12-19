@@ -15,11 +15,15 @@ using YuGiOh_Unrestricted.Tests.Persistence;
 
 namespace YuGiOh_Unrestricted.Tests.Integration;
 
-public class ApplicationTests : IClassFixture<ApplicationTests.TestHost>
+public class ApplicationTests : IClassFixture<ApplicationTests.TestHost>, IAsyncLifetime
 {
     private readonly TestHost _host;
 
     public ApplicationTests(TestHost host) => _host = host;
+
+    public async ValueTask InitializeAsync() => await _host.MigrateAsync(TestContext.Current.CancellationToken);
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Theory]
     [InlineData("/", "Welcome to")]
@@ -63,7 +67,6 @@ public class ApplicationTests : IClassFixture<ApplicationTests.TestHost>
         Assert.Equal(_host.ConnectionString, context.Database.GetConnectionString());
         var cancellationToken = TestContext.Current.CancellationToken;
         await context.Database.OpenConnectionAsync(cancellationToken);
-        await _host.MigrateAsync(cancellationToken);
         Assert.Empty(await services.GetRequiredService<ICardService>().SearchAsync(null, null));
     }
 
@@ -103,8 +106,9 @@ public class ApplicationTests : IClassFixture<ApplicationTests.TestHost>
 
         public async Task MigrateAsync(CancellationToken cancellationToken)
         {
-            await using var scope = Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<GameDbContext>().Database.MigrateAsync(cancellationToken);
+            await using var db = new GameDbContext(new DbContextOptionsBuilder<GameDbContext>()
+                .UseSqlite(ConnectionString).Options);
+            await db.Database.MigrateAsync(cancellationToken);
         }
 
         public override async ValueTask DisposeAsync()

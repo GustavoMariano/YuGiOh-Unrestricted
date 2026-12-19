@@ -46,9 +46,15 @@ dotnet ef database update --project YuGiOh-Unrestricted.Infrastructure --startup
 dotnet run --project YuGiOh-Unrestricted --launch-profile http --no-build
 ```
 
-Abra a [aplicação local](http://localhost:5294). No Bash, use `export ConnectionStrings__Default="Data Source=$PWD/YuGiOh-Unrestricted/game.local.db"` e os mesmos comandos `dotnet`, com `"$ConnectionStrings__Default"` em `--connection`. A aplicação inicializa sem aplicar migrations e o catálogo começa vazio. Mantenha bancos e backups fora do Git. Arquivos retirados do rastreamento ainda podem existir no histórico Git.
+Abra a [aplicação local](http://localhost:5294). No Bash, use `export ConnectionStrings__Default="Data Source=$PWD/YuGiOh-Unrestricted/game.local.db"` e os mesmos comandos `dotnet`, com `"$ConnectionStrings__Default"` em `--connection`. Na inicialização, a aplicação verifica o histórico de migrations e a presença das tabelas e colunas necessárias. Em caso de falha, informa o caminho do banco. Aplique as migrations explicitamente antes de iniciar. O catálogo começa vazio. Mantenha bancos e backups fora do Git. Arquivos retirados do rastreamento ainda podem existir no histórico Git.
 
-Execute `dotnet test --solution YuGiOh-Unrestricted.sln` na raiz. A suíte xUnit usa SQLite isolado e um host ASP.NET Core de teste. Proteção de contas, sessões e integridade multiplayer requerem trabalho adicional antes de exposição pública. Consulte o [relatório da Tarefa 01](docs/tarefa-01-modernizacao.md).
+Execute `dotnet test --solution YuGiOh-Unrestricted.sln` na raiz com `--configuration Debug` ou `--configuration Release`. O baseline atual é de **134 testes aprovados em Debug e 134 em Release**.
+
+Use bancos SQLite temporários para testes e benchmarks. O arquivo `YuGiOh-Unrestricted/game.db` contém três usuários e 321 cartas e é reservado ao uso normal da aplicação. A suíte xUnit usa um host ASP.NET Core de teste isolado. Proteção de contas, sessões e integridade multiplayer requerem trabalho adicional antes de exposição pública. Consulte o [relatório da Tarefa 01](docs/tarefa-01-modernizacao.md).
+
+## Credenciais de conta
+
+Nicknames novos e senhas exigem pelo menos três caracteres Unicode. Letras, números e símbolos podem ser usados sozinhos ou em qualquer combinação. O nickname novo tem limite de 32 unidades UTF-16 e exclui caracteres de controle e espaços nas bordas. Senhas aceitam até 128 caracteres Unicode, incluindo espaços. O login continua reconhecendo nicknames existentes pela grafia exata.
 
 ---
 

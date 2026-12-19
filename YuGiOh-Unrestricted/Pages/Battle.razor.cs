@@ -23,6 +23,8 @@ public partial class Battle
     {
         public string Code { get; } = code;
         public DuelProjectionCursor Projection { get; } = new(code);
+        public DuelLogBuffer History { get; } = new();
+        public Task? HistoryWorker { get; set; }
         public CancellationTokenSource Stop { get; } = new();
         public Channel<byte> Wake { get; } = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
         {
@@ -143,7 +145,7 @@ public partial class Battle
                 }
                 page.RoomId = roster.Id;
                 page.UserId = session.UserId;
-                if (page.Generation is null) decks = await DecksSvc.GetUserDecksAsync(session.UserId);
+                if (page.Generation is null) decks = await DecksSvc.ListSummariesAsync(session.UserId, timeout.Token);
                 if (!IsCurrent(page) || !CircuitPresence.IsConnected) return;
                 var hub = new HubConnectionBuilder().WithUrl(address, options => options.AccessTokenProvider = async () =>
                     await Credentials.IssueAsync((await Authentication.GetAuthenticationStateAsync()).User, page.Stop.Token)).Build();
@@ -161,7 +163,7 @@ public partial class Battle
                     : await hub.InvokeAsync<DuelView>("JoinBattle", page.Code, timeout.Token);
                 page.Generation = joined.Generation;
                 page.ConnectionId = hub.ConnectionId;
-                var synced = await hub.InvokeAsync<DuelView>("RequestSync", page.Code, timeout.Token);
+                var synced = joined;
                 if (!IsCurrent(page) || !CircuitPresence.IsConnected)
                 {
                     await CloseTransportAsync(page, reconnecting: true);
@@ -172,11 +174,13 @@ public partial class Battle
                     synced = buffered;
                 if (!page.Projection.Accept(synced, joined.Generation, resync: true))
                     throw new InvalidOperationException("The battle synchronization returned an older view.");
+                page.History.Observe(joined.LogThrough, joined.Log);
                 page.Buffered = null;
                 feedback = DescribePending(page.Pending, synced);
                 page.Pending = null;
                 Update(synced);
                 page.Ready = true;
+                ObserveLog(page, hub, synced);
                 StateHasChanged();
                 if (hub.State != HubConnectionState.Connected) page.Signal();
                 return;
@@ -222,17 +226,59 @@ public partial class Battle
         if (page.Generation is { } generation && page.Projection.Accept(snapshot, generation))
         {
             Update(snapshot);
+            ObserveLog(page, hub, snapshot);
             StateHasChanged();
         }
     }
 
     private void Update(DuelView update)
     {
-        view = update;
+        view = update with { Log = [] };
         nextSequence = Math.Max(nextSequence, update.NextSequence);
         if (SelectedCard is null) CloseCard();
         if (openZone is { } area && Player(area.Seat) is { } player)
             chosen.IntersectWith(Cards(player, area.Zone).Where(card => card.Details is null).Select(card => card.Reference));
+    }
+
+    private void ObserveLog(PageLink page, HubConnection hub, DuelView snapshot)
+    {
+        page.History.Observe(snapshot.LogThrough, snapshot.Log);
+        if (page.History.HasGap && (page.HistoryWorker is null || page.HistoryWorker.IsCompleted))
+            page.HistoryWorker = RecoverLogAsync(page, hub);
+    }
+
+    private async Task RecoverLogAsync(PageLink page, HubConnection hub)
+    {
+        bool Active() => IsCurrent(page) && page.Ready && ReferenceEquals(page.Hub, hub);
+        try
+        {
+            while (Active() && page.History.HasGap)
+            {
+                var cursor = page.History.Cursor;
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(page.Stop.Token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(8));
+                var batch = await hub.InvokeAsync<DuelLogRange>("ReadLog", (long)cursor, timeout.Token);
+                if (!Active()) return;
+                if (batch.Code != page.Code || batch.Generation != page.Generation)
+                    throw new InvalidOperationException("The history belongs to another binding.");
+                page.History.Observe(batch.Through, batch.Entries);
+                if (page.History.HasGap && page.History.Cursor == cursor)
+                    throw new InvalidOperationException("The battle history did not advance.");
+                StateHasChanged();
+            }
+        }
+        catch (HubException error) when (LinkMessage(error) is { } message)
+        {
+            if (Active()) EndLink(page, message, clearBoard: message != MatchRuntime.Replaced);
+        }
+        catch (Exception error) when (error is HubException or HttpRequestException or IOException or InvalidOperationException or OperationCanceledException)
+        {
+            if (Active())
+            {
+                ShowWaiting(page, "Synchronizing battle history…");
+                page.Signal();
+            }
+        }
     }
 
     private async Task Send(DuelCommand command)
@@ -300,7 +346,12 @@ public partial class Battle
         page.Subscription?.Dispose();
         page.Subscription = null;
         try { await ReleaseBindingAsync(page, reconnecting); }
-        finally { if (hub is not null) await hub.DisposeAsync(); }
+        finally
+        {
+            if (hub is not null) await hub.DisposeAsync();
+            if (page.HistoryWorker is not null) await page.HistoryWorker;
+            page.HistoryWorker = null;
+        }
     }
 
     private static async Task StopPageAsync(PageLink page)

@@ -4,11 +4,16 @@
 
 @if (Error == "1")
 {
-    <p role="alert">Sign-in failed. Check your credentials or contact the server operator if your account predates the upgrade.</p>
+    <p role="alert">Sign-in failed. Check your nickname and password.</p>
 }
 else if (Error == "input")
 {
-    <p role="alert">Choose a nickname of 3–32 characters without leading/trailing spaces and a password of 15–128 characters.</p>
+    <p role="alert">
+        Choose a new nickname of @AccountService.MinimumCredentialLength–@AccountService.MaximumNicknameLength characters
+        without leading or trailing spaces or control characters.
+        Choose a password of @AccountService.MinimumCredentialLength–@AccountService.MaximumPasswordLength characters.
+        Letters, numbers and symbols are accepted on their own or in any combination.
+    </p>
 }
 else if (Registered == "1")
 {
@@ -19,7 +24,8 @@ else if (Registered == "1")
     <FormToken />
     <div style="display:flex; flex-direction:column; gap:8px; max-width:320px;">
         <input name="nickname" placeholder="Nickname" aria-label="Nickname" autocomplete="username" required />
-        <input name="password" placeholder="Password" aria-label="Password" type="password" required />
+        <input name="password" placeholder="Password" aria-label="Password" type="password"
+               minlength="@AccountService.MinimumCredentialLength" required />
         <button type="submit">Login</button>
         <button type="submit" formaction="/auth/register">Register</button>
     </div>

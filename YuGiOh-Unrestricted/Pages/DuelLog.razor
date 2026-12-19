@@ -2,25 +2,50 @@
 
 <section class="duel-panel" aria-labelledby="duel-log-title">
     <h4 id="duel-log-title">Duel log</h4>
-    <ol class="duel-log" @ref="scrollArea" tabindex="0" aria-label="Public duel log">
-        @foreach (var entry in Entries)
+    <ol class="duel-log" @ref="scrollArea" tabindex="0" aria-label="Public duel log" data-last-event="@Entries.Count">
+        @foreach (var index in Enumerable.Range(Start, Math.Min(PageSize, Entries.Count - Start)))
         {
-            <li @key="entry.Number">
+            var entry = Entries[index];
+            <li @key="entry.Number" data-event="@entry.Number">
                 <time datetime="@entry.Time.ToString("O")">@entry.Time.ToString("HH:mm:ss") UTC</time>
                 <strong class="player-info @(entry.Seat == Self ? "me" : "opp")">@entry.Name</strong>
                 @entry.Message
             </li>
         }
     </ol>
+    @if (Entries.Count > PageSize)
+    {
+        <nav aria-label="Duel log pages">
+            <button class="btn" disabled="@(Start == 0)" @onclick="Older">Older events</button>
+            @if (historyStart is not null)
+            {
+                <button class="btn" @onclick="Newer">Newer events</button>
+                <button class="btn" @onclick="Latest">Latest</button>
+            }
+        </nav>
+    }
 </section>
 
 @code {
     private ElementReference scrollArea;
-    [Parameter] public DuelLogEntry[] Entries { get; set; } = [];
+    private const int PageSize = 50;
+    private int? historyStart;
+    private int renderedCount = -1;
+    private int? renderedPage;
+    private int LastStart => Math.Max(0, Entries.Count - PageSize);
+    private int Start => historyStart ?? LastStart;
+    [Parameter] public IReadOnlyList<DuelLogEntry> Entries { get; set; } = [];
     [Parameter] public int Self { get; set; }
+
+    private void Older() => historyStart = Math.Max(0, Start - PageSize);
+    private void Newer() => historyStart = Start + PageSize < LastStart ? Start + PageSize : null;
+    private void Latest() => historyStart = null;
+    protected override bool ShouldRender() => renderedCount != Entries.Count || renderedPage != historyStart;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        renderedCount = Entries.Count;
+        renderedPage = historyStart;
         try { await JS.InvokeVoidAsync("followDuelLog", scrollArea); }
         catch (JSDisconnectedException) { }
     }

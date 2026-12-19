@@ -48,6 +48,16 @@ public sealed class GameHub(IMatchRuntime runtime, SessionStore sessions, MatchS
         return await runtime.ExecuteAsync(room, actor.UserId, Context, command);
     }
 
+    public async Task<DuelLogRange> ReadLog(long after)
+    {
+        var actor = await RequireSessionAsync();
+        if (!Context.Items.TryGetValue(RoomKey, out var item) || item is not Binding joined)
+            throw new HubException("Join an authorized battle first.");
+        var room = await FindRoomAsync(joined.Code, actor);
+        VerifyBinding(room);
+        return await runtime.ReadLogAsync(room, actor.UserId, Context, after);
+    }
+
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         if (Context.Items.TryGetValue(RoomKey, out var item) && item is Binding room)

@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.EntityFrameworkCore;
+using YuGiOh_Unrestricted;
 using YuGiOh_Unrestricted.Hubs;
 using YuGiOh_Unrestricted.Hubs.Runtime;
 using YuGiOh_Unrestricted.Infrastructure.Data;
@@ -9,19 +10,7 @@ using YuGiOh_Unrestricted.Infrastructure.Services.Implementations;
 using YuGiOh_Unrestricted.Security;
 using YuGiOh_Unrestricted.Infrastructure.Security;
 
-var recovering = args.Length > 0 && args[0] == "recover-account";
-var builder = WebApplication.CreateBuilder(recovering ? [] : args);
-if (recovering)
-{
-    var recoveryConnection = RecoveryCommand.ConnectionString(args);
-    if (recoveryConnection is null)
-    {
-        Console.Error.WriteLine("Usage: recover-account <user-id> <absolute-path-to-existing-sqlite> (interactive terminal required)");
-        Environment.ExitCode = 1;
-        return;
-    }
-    builder.Configuration["ConnectionStrings:Default"] = recoveryConnection;
-}
+var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
@@ -51,15 +40,10 @@ builder.Services.AddOptions<DuelRuntimeOptions>().BindConfiguration("DuelRuntime
     .ValidateOnStart();
 builder.Services.AddSingleton<MatchRuntime>();
 builder.Services.AddSingleton<IMatchRuntime>(services => services.GetRequiredService<MatchRuntime>());
+builder.Services.AddHostedService<DatabaseCompatibilityCheck>();
 builder.Services.AddHostedService<DuelExpiryService>();
 
 var app = builder.Build();
-if (recovering)
-{
-    await using var recoveryApp = app;
-    Environment.ExitCode = await RecoveryCommand.RunAsync(app.Services.GetRequiredService<AccountService>(), Guid.Parse(args[1]));
-    return;
-}
 
 if (!app.Environment.IsDevelopment())
 {

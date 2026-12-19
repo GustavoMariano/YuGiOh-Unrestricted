@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -60,8 +61,50 @@ public class AuthenticationTests
     }
 
     [Theory]
+    [InlineData("abc")]
+    [InlineData("123")]
+    [InlineData("a1b")]
+    [InlineData("@!#")]
+    [InlineData("🎲🃏⚔")]
+    public async Task RegistrationAndLoginAcceptThreeCharactersOfAnyCategory(string value)
+    {
+        await using var host = new ApplicationTests.TestHost();
+        await host.MigrateAsync(Stop);
+        using var browser = host.CreateHttpsClient();
+        using var registration = await SubmitAsync(browser, "/auth/register", "/login", ("nickname", value), ("password", value));
+        Assert.Equal("/login?registered=1", registration.Headers.Location?.OriginalString);
+        using var login = await SubmitAsync(browser, "/auth/login", "/login", ("nickname", value), ("password", value));
+        Assert.Equal("/lobby", login.Headers.Location?.OriginalString);
+
+        using var identity = await browser.GetAsync("/auth/me", Stop);
+        Assert.Equal(HttpStatusCode.OK, identity.StatusCode);
+        using var payload = JsonDocument.Parse(await identity.Content.ReadAsStringAsync(Stop));
+        Assert.Equal(value, payload.RootElement.GetProperty("nickname").GetString());
+    }
+
+    [Fact]
+    public async Task LoginFormShowsTheCurrentCredentialPolicy()
+    {
+        await using var host = new ApplicationTests.TestHost();
+        await host.MigrateAsync(Stop);
+        using var browser = host.CreateHttpsClient();
+        var html = await browser.GetStringAsync("/login?error=input", Stop);
+        Assert.Matches("name=\"password\"[^>]+minlength=\"3\"", html);
+        var content = WebUtility.HtmlDecode(html);
+        Assert.Contains("nickname of 3–32 characters", content);
+        Assert.Contains("password of 3–128 characters", content);
+    }
+
+    [Theory]
     [InlineData("  badname", Password)]
-    [InlineData("TestName", "short")]
+    [InlineData("", Password)]
+    [InlineData("a", Password)]
+    [InlineData("ab", Password)]
+    [InlineData("🎲🃏", Password)]
+    [InlineData("TestName", "")]
+    [InlineData("TestName", "!")]
+    [InlineData("TestName", "@#")]
+    [InlineData("TestName", "🎲🃏")]
     public async Task InvalidRegistrationDoesNotInsertAnAccount(string nickname, string password)
     {
         await using var host = new ApplicationTests.TestHost();
@@ -69,6 +112,8 @@ public class AuthenticationTests
         using var browser = host.CreateHttpsClient();
         using var response = await SubmitAsync(browser, "/auth/register", "/login", ("nickname", nickname), ("password", password));
         Assert.Equal("/login?error=input", response.Headers.Location?.OriginalString);
+        using var rejectedLogin = await SubmitAsync(browser, "/auth/login", "/login", ("nickname", nickname), ("password", password));
+        Assert.Equal("/login?error=1", rejectedLogin.Headers.Location?.OriginalString);
         await using var scope = host.Services.CreateAsyncScope();
         Assert.Empty(await scope.ServiceProvider.GetRequiredService<GameDbContext>().Users.ToListAsync(Stop));
     }
@@ -91,7 +136,7 @@ public class AuthenticationTests
     {
         await using var host = new ApplicationTests.TestHost();
         await host.MigrateAsync(Stop);
-        var old = new User { Nickname = "Legacy", RequiresPasswordReset = true, PasswordHash = Password };
+        var old = new User { Nickname = "xy", RequiresPasswordReset = true, PasswordHash = Password };
         var malformed = new User { Nickname = "InvalidHash", PasswordHash = "not-a-valid-hash" };
         var upgrade = new User { Nickname = "NeedsRehash" };
         upgrade.PasswordHash = new PasswordHasher<User>(Options.Create(new PasswordHasherOptions { IterationCount = 1000 }))
@@ -110,10 +155,6 @@ public class AuthenticationTests
         Assert.Equal(PasswordVerificationResult.Success, host.Services.GetRequiredService<IPasswordHasher<User>>()
             .VerifyHashedPassword(upgrade, newHash, Password));
 
-        const string newPassword = "New synthetic legacy passphrase";
-        Assert.True(await accounts.ResetPasswordAsync(old.Id, newPassword, Stop));
-        Assert.Equal(old.Id, (await accounts.LoginAsync(old.Nickname, newPassword, Stop))?.UserId);
-        Assert.Null(await accounts.LoginAsync(old.Nickname, Password, Stop));
     }
 
     [Fact]
@@ -132,21 +173,18 @@ public class AuthenticationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RecoveredOrExpiredSessionsCannotUseProtectedEndpoints(bool reset)
+    public async Task SessionsWithAnOldCredentialVersionOrExpirationCannotUseProtectedEndpoints(bool changeVersion)
     {
         await using var host = new ApplicationTests.TestHost();
         await host.MigrateAsync(Stop);
         using var browser = host.CreateHttpsClient();
-        await SignInAsync(browser, "RecoveryUser");
+        await SignInAsync(browser, "SessionUser");
         await using var scope = host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<GameDbContext>();
-        var userId = await db.Users.Select(user => user.Id).SingleAsync(Stop);
-        if (reset)
+        if (changeVersion)
         {
-            var accounts = host.Services.GetRequiredService<AccountService>();
-            Assert.True(await accounts.ResetPasswordAsync(userId, "Replacement synthetic test phrase", Stop));
-            Assert.Null(await accounts.LoginAsync("RecoveryUser", Password, Stop));
-            Assert.Equal(userId, (await accounts.LoginAsync("RecoveryUser", "Replacement synthetic test phrase", Stop))?.UserId);
+            var newVersion = Guid.NewGuid();
+            await db.Users.ExecuteUpdateAsync(set => set.SetProperty(user => user.CredentialVersion, newVersion), Stop);
         }
         else
         {

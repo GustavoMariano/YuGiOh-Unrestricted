@@ -11,12 +11,18 @@ public sealed class AccountService(
     IDbContextFactory<GameDbContext> contexts, IPasswordHasher<User> hasher,
     TimeProvider clock, IOptions<SessionOptions> options)
 {
+    internal const int MinimumCredentialLength = 3;
+    internal const int MaximumNicknameLength = 32;
+    internal const int MaximumPasswordLength = 128;
+
     private readonly string _dummyHash = hasher.HashPassword(new User(), Guid.NewGuid().ToString("N"));
 
-    public static bool IsNicknameValid(string nickname) => nickname.Length is >= 3 and <= 32 &&
+    public static bool IsNicknameValid(string nickname) => nickname.Length <= MaximumNicknameLength &&
+        nickname.EnumerateRunes().Count() >= MinimumCredentialLength &&
         nickname == nickname.Trim() && !nickname.Any(char.IsControl);
 
-    public static bool IsPasswordValid(string password) => password.EnumerateRunes().Count() is >= 15 and <= 128;
+    public static bool IsPasswordValid(string password) =>
+        password.EnumerateRunes().Count() is >= MinimumCredentialLength and <= MaximumPasswordLength;
 
     public async Task<bool> RegisterAsync(string nickname, string password, CancellationToken cancellationToken)
     {
@@ -36,6 +42,7 @@ public sealed class AccountService(
 
     public async Task<SessionIdentity?> LoginAsync(string nickname, string password, CancellationToken cancellationToken)
     {
+        // Apply the nickname policy to registration. Previously stored nicknames still sign in by exact match.
         if (string.IsNullOrWhiteSpace(nickname) || !IsPasswordValid(password))
             return null;
 
@@ -86,25 +93,4 @@ public sealed class AccountService(
         return new SessionIdentity(session.Id, user.Id, user.Nickname, session.ExpiresAtUtc);
     }
 
-    public async Task<bool> ResetPasswordAsync(Guid userId, string newPassword, CancellationToken cancellationToken)
-    {
-        if (!IsPasswordValid(newPassword))
-            return false;
-
-        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
-        var user = await db.Users.FindAsync([userId], cancellationToken);
-        if (user is null)
-            return false;
-
-        user.PasswordHash = hasher.HashPassword(user, newPassword);
-        user.RequiresPasswordReset = false;
-        user.CredentialVersion = Guid.NewGuid();
-        // The version change invalidates all prior tickets, including a login racing with recovery.
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-            return true;
-        }
-        catch (DbUpdateConcurrencyException) { return false; }
-    }
 }

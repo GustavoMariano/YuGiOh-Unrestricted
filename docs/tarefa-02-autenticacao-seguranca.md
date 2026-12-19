@@ -40,7 +40,11 @@ sequenceDiagram
   H-->>N: Cookie protegido e redirect a /lobby ou erro genérico
 ```
 
-Nickname novo admite 3–32 unidades UTF-16, sem controles ou espaços nas bordas. O sistema mantém a comparação e a unicidade exata do SQLite legado. Senha admite 15–128 caracteres Unicode, incluindo espaços, sem edição, truncamento ou regra artificial de composição. Os dados de formulário têm limites independentes. HTML mostra feedback de forma genérica para credencial inválida, inexistente ou legada. Cadastro duplicado recebe a mesma indicação que cadastro bem formado. O `INSERT … ON CONFLICT (Nickname) DO NOTHING` parametrizado usa o índice único para resolver tentativas simultâneas.
+O cadastro exige pelo menos três caracteres Unicode no nickname. Mantém o teto de 32 unidades UTF-16 e a restrição existente a caracteres de controle e espaços nas bordas. O login busca o nickname exato, inclusive para contas legadas com nicknames mais curtos. A comparação e a unicidade exata do SQLite permanecem em vigor.
+
+Cadastro e login validam senhas de 3 a 128 caracteres Unicode. Letras, números e símbolos podem ser usados sozinhos ou em combinação, com maiúsculas e minúsculas opcionais. A senha é usada como digitada, inclusive com espaços. O navegador aplica o mínimo ao campo de senha, e o servidor conta os caracteres Unicode. O formulário conserva os limites independentes de 4.096 por valor e 32 valores por requisição definidos em `FormOptions`.
+
+O HTML mostra feedback genérico para credencial inválida, inexistente ou legada. Cadastro duplicado recebe a mesma indicação que cadastro bem formado. O `INSERT … ON CONFLICT (Nickname) DO NOTHING` parametrizado usa o índice único para resolver tentativas simultâneas.
 
 ## 4. Ciclo de vida da sessão
 
@@ -89,15 +93,7 @@ Foi escolhido o `PasswordHasher<User>` V3 do ASP.NET Core Identity, sem adiciona
 
 ## 7. Recuperação de contas legadas
 
-A migration `20261218032953_SecureAccountSessions` marca todas as contas existentes como `RequiresPasswordReset` e esvazia o valor antigo. Não tenta interpretar o formato antigo mesmo quando uma string coincidir com um hash válido. A recuperação é uma operação local de operador, após comprovar a titularidade por canal confiável independente do nickname. Se a titularidade não puder ser comprovada, a conta deve permanecer bloqueada. Não há endpoint público de recuperação, credencial administrativa fixa ou requisito de e-mail.
-
-Para uso futuro sobre uma base **já migrada e explicitamente escolhida**, o operador executa em terminal interativo, a partir da solução:
-
-```powershell
-dotnet run --project YuGiOh-Unrestricted --no-launch-profile -- recover-account <GUID-verificado> <caminho-absoluto-do-SQLite-migrado>
-```
-
-O comando exige SQLite existente, abre-o em modo de leitura/escrita sem criação e não executa migrations. O terminal pede e confirma a nova senha com entrada oculta. A identificação do usuário, o provisionamento do banco e a autoridade local sobre o arquivo são responsabilidades do operador. Use uma nova senha escolhida pelo titular em canal privado e evite transmiti-la em argumentos, arquivo ou logs. O reset preserva GUID/nickname, substitui o verificador e rotaciona a versão de credencial. Cookies antigos e tickets do GameHub vinculados à versão anterior deixam de ser aceitos. Os testes usaram a mesma lógica de reset sobre contas sintéticas. O modo interativo do CLI não foi usado sobre contas reais.
+A migration histórica `20261218032953_SecureAccountSessions` marca as contas anteriores como `RequiresPasswordReset` e esvazia o valor antigo. A aplicação continua recusando essas credenciais. A recriação do banco local provisionou novas contas pelo cadastro e retirou o comando administrativo de recuperação. As demais referências ao reset neste relatório registram o comportamento da Tarefa 02 à época.
 
 ## 8. Modelo e política de sessões
 
