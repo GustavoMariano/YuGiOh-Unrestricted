@@ -40,3 +40,22 @@ Combine os resultados completos pelo script abaixo. O JSON de ambiente deve info
 ```powershell
 node benchmarks/compare.mjs before.json after.json environment.json comparison.json browser-before.json browser-after.json phases-before.json phases-after.json imports-before.json imports-after.json
 ```
+
+## Validação complementar da Tarefa 07.1
+
+O modo `stability` inicia a aplicação real em Kestrel de loopback num subprocesso, usa um SQLite recém-migrado e mede clientes e servidor separadamente. Rode as séries e o teste prolongado um de cada vez, em Release.
+
+```powershell
+dotnet run -c Release --project benchmarks/YuGiOh-Unrestricted.Benchmarks -- stability "$bench/suite.json" suite
+dotnet run -c Release --project benchmarks/YuGiOh-Unrestricted.Benchmarks -- stability "$bench/soak.json" soak 30
+```
+
+O modo `quick` valida a bancada com duas salas. Os modos completos registram amostras intermediárias em `*.progress.jsonl`; o JSON final inclui expiração, estabilização e integridade. O ensaio de estabilidade usa 25 salas por ciclo, com histórico adicional em ciclos alternados de cinco, e duração em minutos. Os perfis mantêm o deadline de 20 segundos por comando e pela espera do snapshot. A amostragem de estruturas do servidor ocorre a cada 600 ms e pode deixar passar picos mais curtos.
+
+O perfil lento limita o TCP do servidor para um destinatário a, no máximo, 1.024 bytes por 250 ms. Ele mede os bytes que chegaram ao destino, a latência do adversário, os comandos das outras salas e o estado recuperado depois de cortar o socket. O benchmark confirma integridade dos logs e isolamento usando contas sintéticas. A validação de circuito completo continua no runner do Edge descrito acima.
+
+O comparador usa os dois JSONs de carga, as métricas do Edge, os dados locais de ambiente e a referência histórica da Tarefa 07.
+
+```powershell
+node benchmarks/compare-stability.mjs "$bench/suite.json" "$bench/soak.json" "$edgeRun/browser-metrics.json" "$bench/hardware.json" docs/tarefa-07-benchmarks.json "$bench/comparison.json"
+```

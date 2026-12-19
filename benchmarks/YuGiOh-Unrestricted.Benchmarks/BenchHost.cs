@@ -12,16 +12,16 @@ using YuGiOh_Unrestricted.Infrastructure.Data;
 
 namespace YuGiOh.Benchmarks;
 
-internal sealed class BenchHost(string file) : WebApplicationFactory<global::Program>
+internal sealed class BenchHost(string file, bool kestrel = false) : WebApplicationFactory<global::Program>
 {
     public string ConnectionString => new SqliteConnectionStringBuilder { DataSource = file, ForeignKeys = true, Pooling = false }.ToString();
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseEnvironment("Testing").UseStaticWebAssets()
+    protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseEnvironment(kestrel ? "Development" : "Testing").UseStaticWebAssets()
         .ConfigureLogging(logging => logging.ClearProviders())
         .ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:Default"] = ConnectionString,
-            ["DuelRuntime:RetentionSeconds"] = "3",
+            ["DuelRuntime:RetentionSeconds"] = kestrel ? "8" : "3",
             ["DuelRuntime:SweepSeconds"] = "1",
             ["Logging:LogLevel:Default"] = "None"
         }));

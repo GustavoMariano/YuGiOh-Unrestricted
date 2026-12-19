@@ -19,6 +19,16 @@ internal static class BenchmarkProgram
 
     public static async Task Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "stability-server")
+        {
+            await StabilityServer.RunAsync(args[1]);
+            return;
+        }
+        if (args.Length > 0 && args[0] == "stability")
+        {
+            await StabilityRun.RunAsync(args[1..]);
+            return;
+        }
         if (args.Length is < 2 or > 3) throw new ArgumentException("Usage: <output.json> <baseline|current> [quick|phases|imports]");
         if (args.Length == 3 && args[2] == "imports")
         {
