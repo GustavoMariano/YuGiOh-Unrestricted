@@ -15,7 +15,13 @@ public sealed class LobbyController(MatchSeats seats, SessionStore sessions) : C
         var actor = await sessions.ValidateAsync(User, cancellationToken);
         if (actor is null || string.IsNullOrWhiteSpace(actor.Nickname)) return Unauthorized();
         try { return LocalRedirect($"/battle/{await seats.CreateAsync(actor, cancellationToken)}"); }
-        catch (MatchUnavailableException) { return Conflict("Battle could not be created."); }
+        catch (MatchUnavailableException)
+        {
+            var form = await Request.ReadFormAsync(cancellationToken);
+            return form["lobbyFeedback"] == "1"
+                ? LocalRedirect("/lobby?error=create")
+                : Conflict("Battle could not be created.");
+        }
     }
 
     [HttpPost("join")]
@@ -25,8 +31,11 @@ public sealed class LobbyController(MatchSeats seats, SessionStore sessions) : C
         if (actor is null || string.IsNullOrWhiteSpace(actor.Nickname)) return Unauthorized();
         var form = await Request.ReadFormAsync(cancellationToken);
         var code = MatchSeats.Normalize(form["code"]);
-        return await seats.JoinAsync(code, actor, cancellationToken)
-            ? LocalRedirect($"/battle/{code}")
+        if (await seats.JoinAsync(code, actor, cancellationToken))
+            return LocalRedirect($"/battle/{code}");
+
+        return form["lobbyFeedback"] == "1"
+            ? LocalRedirect("/lobby?error=join")
             : Conflict("Battle is unavailable or full.");
     }
 }

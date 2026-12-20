@@ -1,4 +1,21 @@
-﻿@page "/"
+@page "/"
+@inherits LocalizedComponent
 
-<h3>Welcome to Yu-Gi-Oh! Unrestricted</h3>
-<p><a href="/login">Login</a> → <a href="/lobby">Lobby</a> → <a href="/decks">Decks</a> → <em>Battle</em></p>
+<section class="home-hero">
+    <div class="hero-copy">
+        <h1>Unrestricted</h1>
+        <p>@Text["Welcome to your private duel table. Build a deck, share a room code and play a manual duel with friends."]</p>
+        <div class="actions">
+            <AuthorizeView>
+                <Authorized>
+                    <a class="btn primary" href="/lobby">@Text["Go to Lobby"]</a>
+                    <a class="btn" href="/decks">@Text["Your Decks"]</a>
+                </Authorized>
+                <NotAuthorized>
+                    <a class="btn primary" href="/login">@Text["Login"]</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </div>
+    <img class="hero-art" src="/img/duel-table.jpg" width="1448" height="1086" alt="" fetchpriority="high" />
+</section>

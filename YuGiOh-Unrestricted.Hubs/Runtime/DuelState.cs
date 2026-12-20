@@ -66,10 +66,11 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
     private DuelView Project(DuelSeat viewer, DuelLogEntry[] log) => new(code, Revision, viewer.NextSequence, _phase != Phase.Preparing, _phase == Phase.Finished,
         viewer.Project(true), Seats.Find(s => s != viewer)?.Project(false), _coin, _dice,
         _requests.Where(r => r.Status == PermissionStatus.Pending).Concat(
-            _requests.Where(r => r.Status != PermissionStatus.Pending).TakeLast(12)).Select(r => r.Project()).ToArray(),
+            _requests.Where(r => r.Status != PermissionStatus.Pending).TakeLast(12)).Select(r => r.Project(viewer)).ToArray(),
         _views.Select(pair => new SharedView(pair.Key, pair.Value.Actor.Number, pair.Value.Affected.Number,
             pair.Value.Summary, pair.Value.Actor == viewer
-                ? pair.Value.Cards.OrderBy(c => c.HiddenReference).Select(c => c.Details).ToArray() : null)).ToArray(),
+                ? pair.Value.Cards.OrderBy(c => c.HiddenReference).Select(c => c.Details).ToArray() : null)
+            { SummaryText = pair.Value.SummaryText }).ToArray(),
         log, viewer.Generation, viewer.LastCommand, _log.Count);
 
     public void Changed()
@@ -86,7 +87,7 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         if (seat.AllowOpponent)
         {
             seat.AllowOpponent = false;
-            Log(seat, "General permission ended on disconnect.");
+            Log(seat, "General permission ended on disconnect.", new(DuelLogTextId.ConsentEndedOnDisconnect));
         }
         CloseAccess(seat);
         Changed();
@@ -142,26 +143,28 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         switch (command.Action)
         {
             case DuelAction.Life:
-                var previousLife = actor.Life;
+                var affected = command.Target == 0 ? actor : Seats.Find(seat => seat.Number == command.Target);
+                if (affected is null) return Rejected(actor);
+                var previousLife = affected.Life;
                 var life = (long)previousLife + command.Delta;
-                if (command.Target != 0 && command.Target != actor.Number)
-                    return Rejected(actor, "Only you can change your life points.");
                 if (life is < int.MinValue or > int.MaxValue || command.Delta == 0) return Rejected(actor);
-                actor.Life = (int)life;
-                Log(actor, $"Changed own life points from {previousLife} to {life}.");
+                affected.Life = (int)life;
+                Log(actor, $"Changed {affected.Name}'s life points from {previousLife} to {life}.",
+                    new(DuelLogTextId.LifeChanged) { TargetPlayer = affected.Name, LifeBefore = previousLife, LifeAfter = affected.Life });
                 return Applied(actor);
             case DuelAction.Coin:
                 _coin = _random.Next(2) == 0 ? "Heads" : "Tails";
-                Log(actor, $"Coin: {_coin}.");
+                Log(actor, $"Coin: {_coin}.", new(_coin == "Heads" ? DuelLogTextId.CoinHeads : DuelLogTextId.CoinTails));
                 return Applied(actor);
             case DuelAction.Dice:
                 _dice = _random.Next(1, 7);
-                Log(actor, $"Dice: {_dice}.");
+                Log(actor, $"Dice: {_dice}.", new(DuelLogTextId.DiceRolled) { Roll = _dice });
                 return Applied(actor);
             case DuelAction.SetPermission:
                 if (actor.AllowOpponent == command.Enabled) return Applied(actor);
                 actor.AllowOpponent = command.Enabled;
-                Log(actor, command.Enabled ? "Enabled general permission for the opponent." : "Disabled general permission for the opponent.");
+                Log(actor, command.Enabled ? "Enabled general permission for the opponent." : "Disabled general permission for the opponent.",
+                    new(command.Enabled ? DuelLogTextId.ConsentEnabled : DuelLogTextId.ConsentDisabled));
                 return Applied(actor);
             case DuelAction.Approve or DuelAction.Decline or DuelAction.Cancel:
                 return Decide(actor, command);
@@ -169,7 +172,7 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
                 if (!_views.TryGetValue(command.Reference, out var shared) || (actor != shared.Actor && actor != shared.Affected))
                     return Rejected(actor, "This viewing session has ended.");
                 _views.Remove(command.Reference);
-                Log(actor, "Ended a shared card view.");
+                Log(actor, "Ended a shared card view.", new(DuelLogTextId.SharedViewEnded));
                 return Applied(actor);
             case DuelAction.EndDuel:
                 _phase = Phase.Finished;
@@ -178,7 +181,7 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
                     seat.AllowOpponent = false;
                     CloseAccess(seat);
                 }
-                Log(actor, "Ended the duel.");
+                Log(actor, "Ended the duel.", new(DuelLogTextId.Ended));
                 return Applied(actor);
         }
 
@@ -186,6 +189,8 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         if (plan is null && command.Action == DuelAction.Draw &&
             Seats.Any(s => (s.Number == command.Target || (command.Target == 0 && s == actor)) && s.Zones[ZoneType.Deck].Cards.Count == 0))
             return Rejected(actor, "That deck is empty.");
+        if (plan is null && command.Action == DuelAction.Draw && command.Quantity > 1)
+            return Rejected(actor, "There are not enough cards in that deck.");
         if (plan is null) return Rejected(actor, "The card, zone or target is unavailable for that action.");
         if (plan.Affected == actor) return Apply(plan) ? Applied(actor) : Rejected(actor);
         if (plan.Affected.Connection is null) return Rejected(actor, "The opponent is disconnected.");
@@ -203,7 +208,8 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         if (duplicate is not null)
             return new(DuelStatus.Pending, actor.NextSequence, "An identical request is already pending.");
         _requests.Add(new DuelPermission(Guid.NewGuid(), plan));
-        Log(actor, $"Requested permission to {plan.Summary}.");
+        Log(actor, $"Requested permission to {plan.Summary}.",
+            new(DuelLogTextId.PermissionRequested) { Action = plan.Command.Action, Summary = plan.SummaryText });
         return new(DuelStatus.Pending, actor.NextSequence, "Waiting for the opponent's permission.");
     }
 
@@ -239,7 +245,7 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
             foreach (var shuffle in shuffles) shuffle.Apply();
             actor.Ready = true;
             _phase = Phase.Active;
-            Log(actor, "The duel started and both decks were shuffled.");
+            Log(actor, "The duel started and both decks were shuffled.", new(DuelLogTextId.Started));
         }
         else actor.Ready = true;
         return Applied(actor);
@@ -260,7 +266,8 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         if (cmd.Action != DuelAction.Approve)
         {
             request.Status = cmd.Action == DuelAction.Cancel ? PermissionStatus.Canceled : PermissionStatus.Declined;
-            Log(actor, cmd.Action == DuelAction.Cancel ? "Canceled a permission request." : "Declined a permission request.");
+            Log(actor, cmd.Action == DuelAction.Cancel ? "Canceled a permission request." : "Declined a permission request.",
+                new(cmd.Action == DuelAction.Cancel ? DuelLogTextId.PermissionCanceled : DuelLogTextId.PermissionDeclined));
             return Applied(actor);
         }
         if (!request.Plan.IsCurrent || request.Plan.Actor.Connection is null ||
@@ -275,14 +282,14 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
             return Rejected(actor);
         }
         request.Status = PermissionStatus.Approved;
-        Log(actor, "Approved and completed a permission request.");
+        Log(actor, "Approved and completed a permission request.", new(DuelLogTextId.PermissionApproved));
         return Applied(actor);
     }
 
     private void MarkStale(DuelSeat actor, DuelPermission request)
     {
         request.Status = PermissionStatus.Stale;
-        Log(actor, "Closed a request whose resources were no longer current.");
+        Log(actor, "Closed a request whose resources were no longer current.", new(DuelLogTextId.PermissionStale));
     }
 
     private bool Apply(DuelPlan plan)
@@ -294,13 +301,17 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         {
             case DuelAction.View:
                 _views.Add(Guid.NewGuid(), plan);
-                Log(plan.Actor, $"Opened a shared view of {plan.Cards.Length} card(s) in {DuelPlan.ZoneName(plan.Source.Type)}.");
+                Log(plan.Actor, $"Opened a shared view of {plan.Cards.Length} card(s) in {DuelPlan.ZoneName(plan.Source.Type)}.",
+                    new(DuelLogTextId.SharedViewOpened) { Count = plan.Cards.Length, Zone = plan.Source.Type });
                 return true;
             case DuelAction.Shuffle:
                 plan.Source.PrepareShuffle(_random).Apply();
                 break;
             case DuelAction.Draw or DuelAction.Move:
-                if (!plan.Source.TryMoveTo(card!, plan.Destination!, cmd.Slot, cmd.DeckPosition, cmd.Enabled, cmd.Defense)) return false;
+                var moved = plan.Cards.Length > 1
+                    ? plan.Source.TryMoveGroupTo(plan.Cards, plan.Destination!, cmd.DeckPosition)
+                    : plan.Source.TryMoveTo(card!, plan.Destination!, cmd.Slot, cmd.DeckPosition, cmd.Enabled, cmd.Defense);
+                if (!moved) return false;
                 break;
             case DuelAction.Flip:
                 plan.Source.SetCardState(card!, plan.Source.Type != ZoneType.Hand && cmd.Enabled, card!.Defense, !cmd.Enabled);
@@ -314,13 +325,14 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
             default:
                 return false;
         }
-        var outcome = cmd.Action == DuelAction.Move && DuelZones.IsField(plan.Destination!.Type)
-            ? (cmd.Enabled ? " (face down)" : " (face up)") : "";
-        Log(plan.Actor, $"Completed action to {plan.Summary}{outcome}.");
+        bool? faceDown = cmd.Action == DuelAction.Move && DuelZones.IsField(plan.Destination!.Type) ? cmd.Enabled : null;
+        var outcome = faceDown switch { true => " (face down)", false => " (face up)", _ => "" };
+        Log(plan.Actor, $"Completed action to {plan.Summary}{outcome}.",
+            new(DuelLogTextId.ActionCompleted) { Action = cmd.Action, Summary = plan.SummaryText, FaceDown = faceDown });
         foreach (var entry in _views.Where(pair => !pair.Value.CardsStillPresent).ToArray())
         {
             _views.Remove(entry.Key);
-            Log(plan.Actor, "Ended a shared card view because its cards changed.");
+            Log(plan.Actor, "Ended a shared card view because its cards changed.", new(DuelLogTextId.SharedViewChanged));
         }
         return true;
     }
@@ -330,16 +342,17 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
         foreach (var request in _requests.Where(r => r.Status == PermissionStatus.Pending && (r.Plan.Actor == seat || r.Plan.Affected == seat)))
         {
             request.Status = PermissionStatus.Canceled;
-            Log(seat, "Closed a pending permission request.");
+            Log(seat, "Closed a pending permission request.", new(DuelLogTextId.PermissionClosed));
         }
         foreach (var entry in _views.Where(pair => pair.Value.Actor == seat || pair.Value.Affected == seat).ToArray())
         {
             _views.Remove(entry.Key);
-            Log(seat, "Ended a shared card view.");
+            Log(seat, "Ended a shared card view.", new(DuelLogTextId.SharedViewEnded));
         }
     }
 
-    private void Log(DuelSeat actor, string message) => _log.Add(new(_log.Count + 1, clock.GetUtcNow(), actor.Number, actor.Name, message));
+    private void Log(DuelSeat actor, string message, DuelLogText text) =>
+        _log.Add(new(_log.Count + 1, clock.GetUtcNow(), actor.Number, actor.Name, message) { Text = text });
     private static DuelResult Applied(DuelSeat actor) => new(DuelStatus.Applied, actor.NextSequence, "Action completed.");
     private static DuelResult Rejected(DuelSeat actor, string message = "That action is unavailable.") => new(DuelStatus.Rejected, actor.NextSequence, message);
 }

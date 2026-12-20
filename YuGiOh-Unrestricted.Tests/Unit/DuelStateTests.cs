@@ -140,9 +140,9 @@ public class DuelStateTests
         Assert.Equal(card.Details, Assert.Single(room.State.Project(room.B).Opponent!.Hand).Details);
 
         Assert.Equal(DuelStatus.Applied, room.Act(a, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Graveyard)).Status);
-        Assert.Equal(DuelStatus.Applied, room.Act(a, new(DuelAction.Flip, Reference: card.Reference, Enabled: true)).Status);
-        Assert.Equal(DuelStatus.Applied, room.Act(a, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Graveyard)).Status);
-        Assert.Null(Assert.Single(room.State.Project(room.B).Opponent!.Graveyard).Details);
+        Assert.Equal(DuelStatus.Rejected, room.Act(a, new(DuelAction.Flip, Reference: card.Reference, Enabled: true)).Status);
+        Assert.Equal(DuelStatus.Rejected, room.Act(a, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Graveyard)).Status);
+        Assert.Equal(card.Details, Assert.Single(room.State.Project(room.B).Opponent!.Graveyard).Details);
         DuelInvariants.Check(room.State, identities);
     }
 
@@ -184,8 +184,9 @@ public class DuelStateTests
         Assert.Equal(a.Number, card.OriginSeat);
         Assert.Equal(DuelStatus.Applied, room.Act(b, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Graveyard)).Status);
         Assert.Equal(DuelStatus.Applied, room.Act(b, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.FieldMagic)).Status);
-        Assert.Equal(DuelStatus.Applied, room.Act(b, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.FieldMonster, Slot: 4)).Status);
+        Assert.Equal(DuelStatus.Rejected, room.Act(b, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.FieldMonster, Slot: 4)).Status);
         Assert.Equal(DuelStatus.Applied, room.Act(b, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Hand)).Status);
+        Assert.Equal(DuelStatus.Applied, room.Act(b, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.FieldMonster, Slot: 4)).Status);
         Assert.Equal(DuelStatus.Applied, room.Act(b, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Deck, DeckPosition: DeckPosition.Bottom)).Status);
         DuelInvariants.Check(room.State, identities);
     }
@@ -228,6 +229,98 @@ public class DuelStateTests
     }
 
     [Fact]
+    public void FieldMagicUsesOnePublicSlotPerSeatAndOnlyFixedExitDestinations()
+    {
+        var room = new TestDuel();
+        room.Start([3]);
+        var a = room.A;
+        var b = room.B;
+        var field = new DuelCommand(DuelAction.Move, Zone: ZoneType.FieldMagic, Reference: room.Deck(a).First().Reference);
+        Assert.Equal(DuelStatus.Rejected, room.Act(a, field with { Enabled = true }).Status);
+        Assert.Equal(DuelStatus.Rejected, room.Act(a, field with { Defense = true }).Status);
+        Assert.Equal(DuelStatus.Rejected, room.Act(a, field with { Zone = ZoneType.Banished }).Status);
+        Assert.Equal(DuelStatus.Applied, room.Act(a, field).Status);
+        Assert.Equal(DuelStatus.Applied, room.Act(b, field with { Reference = room.Deck(b).First().Reference }).Status);
+        Assert.Equal(DuelStatus.Rejected, room.Act(a, field with { Reference = room.Deck(a).First().Reference }).Status);
+        var board = room.State.Project(a);
+        Assert.False(board.Self.Field!.FaceDown);
+        Assert.False(board.Opponent!.Field!.FaceDown);
+        foreach (var command in new[]
+        {
+            new DuelCommand(DuelAction.Flip, Enabled: true),
+            new DuelCommand(DuelAction.Position, Enabled: true),
+            new DuelCommand(DuelAction.Reveal, Enabled: true),
+            new DuelCommand(DuelAction.Move, Zone: ZoneType.FieldMonster),
+            new DuelCommand(DuelAction.Move, Zone: ZoneType.FieldSpellTrap),
+            new DuelCommand(DuelAction.Move, Zone: ZoneType.Banished),
+            new DuelCommand(DuelAction.Move, Zone: ZoneType.Deck, DeckPosition: DeckPosition.Bottom)
+        })
+            Assert.Equal(DuelStatus.Rejected, room.Act(a, command with { Reference = board.Self.Field.Reference }).Status);
+        Assert.Equal(DuelStatus.Applied, room.Act(a, new(DuelAction.Move, Reference: board.Self.Field.Reference, Zone: ZoneType.Deck)).Status);
+        var card = room.Deck(a).First();
+        Assert.Equal(board.Self.Field.Details, card.Details);
+        Assert.Equal(DuelStatus.Applied, room.Act(a, field with { Reference = card.Reference }).Status);
+        Assert.Equal(DuelStatus.Applied, room.Act(a, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Hand)).Status);
+        Assert.Equal(DuelStatus.Applied, room.Act(a, field with { Reference = card.Reference }).Status);
+        Assert.Equal(DuelStatus.Applied, room.Act(a, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Graveyard)).Status);
+        Assert.Equal(DuelStatus.Rejected, room.Act(a, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Deck, DeckPosition: DeckPosition.Middle)).Status);
+    }
+
+    [Theory]
+    [InlineData(ZoneType.FieldMonster, false, false)]
+    [InlineData(ZoneType.FieldMonster, true, true)]
+    [InlineData(ZoneType.FieldSpellTrap, false, false)]
+    [InlineData(ZoneType.FieldSpellTrap, true, false)]
+    public void InitialPlacementAndReorganizationFollowTheSlotCategory(ZoneType zone, bool faceDown, bool defense)
+    {
+        var room = new TestDuel();
+        room.Start([3], YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Spell);
+        var a = room.A;
+        var card = room.Deck(a).First();
+        var move = new DuelCommand(DuelAction.Move, Reference: card.Reference, Zone: zone, Enabled: faceDown, Defense: defense);
+        Assert.Equal(DuelStatus.Rejected, room.Act(a, move with { Defense = !defense }).Status);
+        Assert.Equal(DuelStatus.Applied, room.Act(a, move).Status);
+        Assert.Equal(faceDown, card.FaceDown);
+        Assert.Equal(defense, card.Defense);
+        var reorganization = move with { Reference = card.Reference, Slot = 1 };
+        Assert.Equal(DuelStatus.Rejected, room.Act(a, reorganization with { Enabled = !faceDown }).Status);
+        Assert.Equal(DuelStatus.Applied, room.Act(a, reorganization).Status);
+        Assert.Same(card, a.Zones[zone].Cards[1]);
+        Assert.Equal(faceDown, card.FaceDown);
+        Assert.Equal(defense, card.Defense);
+    }
+
+    [Fact]
+    public void RecoveringAnOpponentCardKeepsExecutorAndUsesItsCurrentControllerForBurial()
+    {
+        var room = new TestDuel();
+        room.Start([2]);
+        var original = DuelInvariants.Instances(room.State);
+        var a = room.A;
+        var b = room.B;
+        var card = room.Deck(a).First();
+        Assert.Equal(DuelStatus.Applied, room.Act(a, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Graveyard)).Status);
+        var take = new DuelCommand(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.FieldMonster, Enabled: true, Defense: true);
+        Assert.Equal(DuelStatus.Rejected, room.Act(b, take with { Target = a.Number }).Status);
+        Assert.Equal(DuelStatus.Pending, room.Act(b, take).Status);
+        var pending = Assert.Single(room.State.Project(a).Requests);
+        Assert.Equal(b.Number, pending.RequestedBy);
+        Assert.True(pending.Placement?.Defense);
+        Assert.Equal(DuelStatus.Applied, room.Act(a, new(DuelAction.Approve, Reference: pending.Id)).Status);
+        Assert.Same(card, b.Zones[ZoneType.FieldMonster].Cards[0]);
+        Assert.Equal(a.Number, card.OriginSeat);
+        Assert.Equal(DuelStatus.Pending, room.Act(a, new(DuelAction.Move, Reference: card.HiddenReference, Zone: ZoneType.Graveyard)).Status);
+        pending = Assert.Single(room.State.Project(b).Requests, item => item.Status == PermissionStatus.Pending);
+        Assert.Equal(DuelStatus.Applied, room.Act(b, new(DuelAction.Approve, Reference: pending.Id)).Status);
+        Assert.Same(card, Assert.Single(b.Zones[ZoneType.Graveyard].Cards));
+        Assert.Equal(DuelStatus.Pending, room.Act(a, new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.Deck)).Status);
+        pending = Assert.Single(room.State.Project(b).Requests, item => item.Status == PermissionStatus.Pending);
+        Assert.Equal(DuelStatus.Applied, room.Act(b, new(DuelAction.Approve, Reference: pending.Id)).Status);
+        Assert.Same(card, room.Deck(a).First());
+        DuelInvariants.Check(room.State, original);
+    }
+
+    [Fact]
     public void LifeAndRollsUseOneResultPerSequenceAndEndingKeepsTheHistory()
     {
         var room = new TestDuel();
@@ -235,14 +328,14 @@ public class DuelStateTests
         var a = room.A;
         var b = room.B;
         Assert.Equal(DuelStatus.Applied, room.Act(b, new(DuelAction.SetPermission, Enabled: true)).Status);
-        Assert.Equal(DuelStatus.Rejected, room.Act(a, new(DuelAction.Life, Target: b.Number, Delta: 1)).Status);
+        Assert.Equal(DuelStatus.Applied, room.Act(a, new(DuelAction.Life, Target: b.Number, Delta: 1)).Status);
         Assert.Equal(DuelStatus.Rejected, room.Act(a, new(DuelAction.Life, Delta: int.MaxValue)).Status);
         var life = new DuelCommand(DuelAction.Life, Sequence: a.NextSequence, Delta: int.MinValue);
         Assert.Equal(DuelStatus.Applied, room.State.Execute(a, life).Status);
         Assert.Equal(DuelStatus.Rejected, room.Act(a, new(DuelAction.Life, Delta: -8001)).Status);
         Assert.Equal(DuelStatus.OutOfSequence, room.State.Execute(a, life).Status);
         Assert.Equal(int.MinValue + 8000, room.State.Project(b).Opponent!.Life);
-        Assert.Equal(8000, room.State.Project(b).Self.Life);
+        Assert.Equal(8001, room.State.Project(b).Self.Life);
 
         foreach (var action in new[] { DuelAction.Coin, DuelAction.Dice })
         {
@@ -283,13 +376,20 @@ public class DuelStateTests
         var identities = DuelInvariants.Instances(room.State);
         var accepted = new HashSet<DuelAction>();
         var rejected = 0;
+        var visitedBanished = false;
+        var first = room.Deck(room.A).First();
         PermissionView? answer = null;
         for (var step = 0; step < 360; step++)
         {
             var actor = answer is not null ? room.State.Seats.Single(seat => seat.Number == answer.Affected)
-                : random.Next(2) == 0 ? room.A : room.B;
+                : step < 2 || random.Next(2) == 0 ? room.A : room.B;
             var opponent = actor == room.A ? room.B : room.A;
-            var command = answer is not null ? new(DuelAction.Approve, Reference: answer.Id) : Generate(room, actor, opponent, random);
+            var command = step switch
+            {
+                0 => new DuelCommand(DuelAction.Move, Reference: first.Reference, Zone: ZoneType.Graveyard),
+                1 => new DuelCommand(DuelAction.Move, Reference: first.Reference, Zone: ZoneType.Banished),
+                _ => answer is not null ? new(DuelAction.Approve, Reference: answer.Id) : Generate(room, actor, opponent, random)
+            };
             answer = null;
             var before = DuelInvariants.Positions(room.State);
             var history = room.State.Project(actor).Log;
@@ -307,6 +407,7 @@ public class DuelStateTests
                         item.Message.StartsWith("Completed", StringComparison.Ordinal));
                 }
                 if (result.Status == DuelStatus.Applied) accepted.Add(command.Action);
+                visitedBanished |= room.State.Seats.Any(seat => seat.Zones[ZoneType.Banished].Cards.Count != 0);
                 Assert.Equal(history, room.State.Project(actor).Log.Take(history.Length));
                 DuelInvariants.Check(room.State, identities);
             }
@@ -320,6 +421,7 @@ public class DuelStateTests
         Assert.Contains(DuelAction.Move, accepted);
         Assert.Contains(DuelAction.Shuffle, accepted);
         Assert.Contains(DuelAction.Approve, accepted);
+        Assert.True(visitedBanished);
     }
 
     private static DuelCommand Generate(TestDuel room, DuelSeat actor, DuelSeat opponent, Random random)
@@ -332,17 +434,22 @@ public class DuelStateTests
         var items = sources.ToArray();
         var (owner, source, selected) = items[random.Next(items.Length)];
         var reference = selected.ReferenceFor(owner == actor, source.Type);
-        var destination = (ZoneType)random.Next(6);
+        var destination = (ZoneType)random.Next((int)ZoneType.Banished + 1);
+        if (source.Type == ZoneType.Graveyard && random.Next(2) == 0) destination = ZoneType.Banished;
         var field = DuelZones.IsField(destination);
+        var preserve = field && destination == source.Type && owner == actor;
+        var down = preserve ? selected.FaceDown : destination != ZoneType.FieldMagic && field && random.Next(2) == 1;
+        var defense = destination == ZoneType.FieldMonster && (preserve ? selected.Defense : down);
+        var moveSeat = random.Next(5) == 0 ? target.Number : DuelZones.MoveSeat(actor.Number, owner.Number, destination);
         var pending = room.State.Project(actor).Requests.FirstOrDefault(request => request.Status == PermissionStatus.Pending);
         return random.Next(12) switch
         {
             0 => new(DuelAction.Draw, Target: target.Number, Quantity: random.Next(5) == 0 ? -1 : 1),
             1 => new(DuelAction.Shuffle, Target: target.Number),
-            2 or 3 or 4 or 5 => new(DuelAction.Move, Target: target.Number, Reference: reference, Zone: destination,
+            2 or 3 or 4 or 5 => new(DuelAction.Move, Target: moveSeat, Reference: reference, Zone: destination,
                 Slot: field ? random.Next(-1, DuelZones.Slots(destination) + 1) : 0,
-                DeckPosition: destination == ZoneType.Deck ? (DeckPosition)random.Next(3) : DeckPosition.Top,
-                Enabled: field && random.Next(2) == 1, Defense: field && random.Next(2) == 1),
+                DeckPosition: destination == ZoneType.Deck && !DuelZones.TopOnly(source.Type) ? (DeckPosition)random.Next(3) : DeckPosition.Top,
+                Enabled: down, Defense: defense),
             6 => new(DuelAction.Flip, Reference: reference, Enabled: random.Next(2) == 1),
             7 => new(DuelAction.Position, Reference: reference, Enabled: random.Next(2) == 1),
             8 => new(DuelAction.View, Target: opponent.Number, Zone: random.Next(2) == 0 ? ZoneType.Hand : ZoneType.Deck),
@@ -352,12 +459,15 @@ public class DuelStateTests
         };
     }
 
-    private static Deck MakeDeck(DuelSeat owner, params int[] counts)
+    private static Deck MakeDeck(DuelSeat owner, params int[] counts) =>
+        MakeDeck(owner, counts, YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Monster);
+
+    private static Deck MakeDeck(DuelSeat owner, int[] counts, YuGiOh_Unrestricted.Core.Models.Enums.ECardType type)
     {
         var deck = new Deck { UserId = owner.UserId };
         for (var i = 0; i < counts.Length; i++)
         {
-            var card = new Card { Name = $"Synthetic {owner.Number}/{i}" };
+            var card = new Card { Name = $"Synthetic {owner.Number}/{i}", Type = type };
             deck.Cards.Add(new DeckCard { DeckId = deck.Id, Card = card, CardId = card.Id, Count = counts[i] });
         }
         return deck;
@@ -383,11 +493,11 @@ public class DuelStateTests
         public DuelResult Act(DuelSeat seat, DuelCommand command) => State.Execute(seat, command with { Sequence = seat.NextSequence });
         public DuelResult Select(DuelSeat seat, Deck deck) => State.Execute(seat, new(DuelAction.SelectDeck, seat.NextSequence, Reference: deck.Id), deck);
 
-        public void Start(int[] counts)
+        public void Start(int[] counts, YuGiOh_Unrestricted.Core.Models.Enums.ECardType type = YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Monster)
         {
             foreach (var seat in State.Seats)
             {
-                Assert.Equal(DuelStatus.Applied, Select(seat, MakeDeck(seat, counts)).Status);
+                Assert.Equal(DuelStatus.Applied, Select(seat, MakeDeck(seat, counts, type)).Status);
                 Assert.Equal(DuelStatus.Applied, Act(seat, new(DuelAction.Ready)).Status);
             }
             Assert.True(State.Project(A).Started);

@@ -1,4 +1,5 @@
 @page "/deckbuilder/{DeckId:guid}"
+@inherits LocalizedComponent
 @attribute [Authorize]
 @implements IDisposable
 @inject AuthenticationStateProvider Authentication
@@ -6,177 +7,174 @@
 @inject IDeckService DecksSvc
 @inject ICardService CardsSvc
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
-@using Microsoft.AspNetCore.WebUtilities
-@using YuGiOh_Unrestricted.Core.Models
 @using YuGiOh_Unrestricted.Core.Models.Enums
 @using YuGiOh_Unrestricted.Core.Services
 
-<h3>Deck Builder</h3>
+<div class="page-heading">
+    <h1>@Text["Deck Builder"]</h1>
+    <a class="btn quiet" href="/decks">@Text["Your Decks"]</a>
+</div>
 
 @if (deck is null)
 {
-    <p>Deck unavailable.</p>
+    <p class="notice" role="status">@Text[loading ? "Loading..." : "Deck unavailable."]</p>
 }
 else
 {
-    <h4>Deck: @deck.Name</h4>
-
-    <form method="post" action="@($"/deckbuilder/{DeckId}/rename")" style="display:flex; gap:8px; align-items:center; margin:8px 0;">
-        <FormToken />
-        <input name="name" value="@deck.Name" />
-        <button type="submit">Save Name</button>
-    </form>
-
-    <h4>Cards in Deck (@DeckRules.TotalCards(deck))/50</h4>
-
-    <div style="display:flex; flex-wrap:wrap; gap:16px;">
-        @if (deck.Cards.Any())
-        {
-            @foreach (var dc in deck.Cards.OrderBy(c => c.Card.Name))
-            {
-                <div style="border:1px solid #555; padding:8px; width:220px; text-align:center;">
-                    <img src="@dc.Card.ImageUrl" alt="@dc.Card.Name" style="width:100%; height:auto;" />
-                    <div style="margin-top:6px;"><strong>@dc.Card.Name</strong> × @dc.Count</div>
-
-                    <div style="display:flex; gap:8px; justify-content:center; margin-top:8px;">
-                        <form method="post" action="@($"/deckbuilder/{DeckId}/add")">
-                            <FormToken />
-                            <input type="hidden" name="cardId" value="@dc.Card.Id" />
-                            <button type="submit" disabled="@(dc.Count >= DeckRules.MaxCopiesPerCard || DeckRules.TotalCards(deck) >= DeckRules.MaxCards)">+ copy</button>
-                        </form>
-                        <form method="post" action="@($"/deckbuilder/{DeckId}/remove")">
-                            <FormToken />
-                            <input type="hidden" name="cardId" value="@dc.Card.Id" />
-                            <button type="submit">- remove</button>
-                        </form>
-                    </div>
-
-                    <div style="margin-top:8px;">
-                        <form method="get" action="@($"/deckbuilder/{DeckId}")">
-                            <input type="hidden" name="details" value="@dc.Card.Id" />
-                            <button type="submit">View Details</button>
-                        </form>
-                    </div>
+    var total = DeckRules.TotalCards(deck);
+    <div class="editor-grid" aria-busy="@loading.ToString().ToLowerInvariant()">
+        <section class="panel deck-composition" aria-labelledby="composition-title">
+            <div class="panel-heading">
+                <h2 id="composition-title">@deck.Name</h2>
+                <span class="count">@Text["{0} / {1} cards", total, DeckRules.MaxCards]</span>
+            </div>
+            <form class="form-stack" method="post" action="@($"/deckbuilder/{DeckId}/rename")">
+                <FormToken />
+                <label for="deck-name">@Text["Deck name"]</label>
+                <div class="actions field-actions">
+                    <input id="deck-name" name="name" value="@deck.Name" @key="deck.Name" />
+                    <button class="btn" type="submit">@Text["Save Name"]</button>
                 </div>
+            </form>
+            @if (deck.Cards.Count == 0)
+            {
+                <p class="empty-state">@Text["No cards in this deck yet."]</p>
             }
-        }
-        else
-        {
-            <p>No cards in this deck yet.</p>
-        }
+            else
+            {
+                <ul class="composition-list">
+                    @foreach (var dc in deck.Cards.OrderBy(c => c.Card.Name))
+                    {
+                        <li class="composition-card" @key="dc.Card.Id">
+                            <span class="mini-art">
+                                <img src="@ImageSource(dc.Card.ImageUrl)" alt="" loading="lazy" width="48" height="67" />
+                            </span>
+                            <div class="composition-body">
+                                <a id="@DetailId(dc.Card.Id, true)" href="@DetailUrl(dc.Card.Id)" data-card-detail
+                                   aria-label="@Text["View details for {0}", dc.Card.Name]">@dc.Card.Name</a>
+                                <div class="actions">
+                                    <span class="count">× @dc.Count</span>
+                                    <form method="post" action="@EditUrl("add")" data-deck-scroll="@PageUrl(pageNumber)">
+                                        <FormToken />
+                                        <input type="hidden" name="cardId" value="@dc.Card.Id" />
+                                        <button class="btn compact" type="submit" disabled="@(dc.Count >= DeckRules.MaxCopiesPerCard || total >= DeckRules.MaxCards)">@Text["+ copy"]</button>
+                                    </form>
+                                    <form method="post" action="@EditUrl("remove")" data-deck-scroll="@PageUrl(pageNumber)">
+                                        <FormToken />
+                                        <input type="hidden" name="cardId" value="@dc.Card.Id" />
+                                        <button class="btn compact" type="submit">@Text["- remove"]</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="panel catalog-panel" aria-labelledby="catalog-title">
+            <h2 id="catalog-title" tabindex="-1">@Text["Add Cards"]</h2>
+            <form method="get" action="@($"/deckbuilder/{DeckId}")" class="catalog-search">
+                <input type="hidden" name="search" value="1" />
+                <div class="form-stack">
+                    <label for="catalog-term">@Text["Card name"]</label>
+                    <input id="catalog-term" name="q" value="@searchTerm" @key="searchTerm" />
+                </div>
+                <div class="form-stack">
+                    <label for="catalog-type">@Text["Card type"]</label>
+                    <select id="catalog-type" name="type" value="@filterTypeText">
+                        <option value="" selected="@(filterTypeText == "")">@Text["All"]</option>
+                        <option value="Monster" selected="@(filterTypeText == "Monster")">@Text["Monster"]</option>
+                        <option value="Spell" selected="@(filterTypeText == "Spell")">@Text["Spell"]</option>
+                        <option value="Trap" selected="@(filterTypeText == "Trap")">@Text["Trap"]</option>
+                    </select>
+                </div>
+                <button class="btn primary" type="submit">@Text["Search"]</button>
+            </form>
+
+            @if (results is null)
+            {
+                <p class="empty-state">@Text["No search performed yet."]</p>
+            }
+            else if (results.Items.Length == 0)
+            {
+                <p class="empty-state">@Text["No cards found."]</p>
+            }
+            else
+            {
+                <div class="panel-heading catalog-heading">
+                    <h3>@Text["Search Results"]</h3>
+                    @Pagination()
+                </div>
+                <ul class="catalog-grid">
+                    @foreach (var c in results.Items)
+                    {
+                        <li class="catalog-card" @key="c.Id">
+                            <img class="catalog-art" src="@ImageSource(c.ImageUrl)" alt="" loading="lazy" width="180" height="252" />
+                            <div class="catalog-card-body">
+                                <strong>@c.Name</strong>
+                                <div class="actions">
+                                    <form method="post" action="@EditUrl("add")" data-deck-scroll="@PageUrl(pageNumber)">
+                                        <FormToken />
+                                        <input type="hidden" name="cardId" value="@c.Id" />
+                                        <button class="btn compact" type="submit" disabled="@(total >= DeckRules.MaxCards)">@Text["Add"]</button>
+                                    </form>
+                                    <a id="@DetailId(c.Id, false)" data-card-detail class="btn compact quiet" href="@DetailUrl(c.Id)"
+                                       aria-label="@Text["View details for {0}", c.Name]">@Text["View Details"]</a>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+
+            @Pagination()
+        </section>
     </div>
 
-    @if (detailCard is not null)
+    @if (detailCard is { } card)
     {
-        <dialog open style="padding:20px; border:1px solid #333; max-width:760px; width:95%;">
-            <div style="display:flex; gap:20px;">
-                <img src="@detailCard.ImageUrl" alt="@detailCard.Name" style="width:320px; height:auto;" />
-                <div style="flex:1;">
-                    <h3 style="margin:0 0 8px 0;">@detailCard.Name</h3>
-                    @if (detailCard.Level.HasValue && detailCard.Level > 0)
-                    {
-                        <p><b>Level:</b> @detailCard.Level</p>
-                    }
-                    @if (detailCard.Attack.HasValue && detailCard.Attack > 0)
-                    {
-                        <p><b>ATK:</b> @detailCard.Attack</p>
-                    }
-                    @if (detailCard.Defense.HasValue && detailCard.Defense > 0)
-                    {
-                        <p><b>DEF:</b> @detailCard.Defense</p>
-                    }
-                    <p style="white-space:pre-wrap;">@detailCard.Description</p>
-
-                    <form method="get" action="@($"/deckbuilder/{DeckId}")" style="margin-top:12px; text-align:right;">
-                        @if (!string.IsNullOrWhiteSpace(searchTerm))
-                        {
-                            <input type="hidden" name="q" value="@searchTerm" />
-                        }
-                        @if (!string.IsNullOrWhiteSpace(filterTypeText))
-                        {
-                            <input type="hidden" name="type" value="@filterTypeText" />
-                        }
-                        <input type="hidden" name="page" value="@pageNumber" />
-                        <button type="submit">Close</button>
-                    </form>
+        <dialog class="card-dialog" aria-labelledby="card-dialog-title" @ref="dialog" @key="card.Id">
+            <div class="dialog-header">
+                <h2 id="card-dialog-title">@card.Name</h2>
+                <button class="btn" data-close-detail type="button" autofocus @onclick="CloseDetail">@Text["Close"]</button>
+            </div>
+            <div class="dialog-body" tabindex="0" aria-label="@Text["Card details"]">
+                @if (!string.IsNullOrWhiteSpace(card.ImageUrl))
+                {
+                    <img src="@card.ImageUrl" alt="@card.Name" width="240" height="336" />
+                }
+                <div class="card-copy">
+                    <CardAttributes Attack="card.Attack" Defense="card.Defense" Level="card.Level" />
+                    <p>@card.Description</p>
                 </div>
             </div>
         </dialog>
-    }
-
-    <hr />
-
-    <h4>Add Cards</h4>
-
-    <form method="get" action="@($"/deckbuilder/{DeckId}")" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <select name="type" value="@filterTypeText" style="min-width:120px;">
-            <option value="">All</option>
-            <option value="Monster">Monster</option>
-            <option value="Spell">Spell</option>
-            <option value="Trap">Trap</option>
-        </select>
-
-        <input name="q" value="@searchTerm" placeholder="Name contains..." />
-        <button type="submit">Search</button>
-    </form>
-
-    @if (results is null)
-    {
-        <p style="color:gray; margin-top:6px;">No search performed yet.</p>
-    }
-    else if (results.Items.Length == 0)
-    {
-        <p style="color:tomato; margin-top:6px;">No cards found.</p>
-    }
-    else
-    {
-        <h5 style="margin-top:14px;">Search Results</h5>
-        <div style="display:flex; flex-wrap:wrap; gap:16px; margin-top:10px;">
-            @foreach (var c in results.Items)
-            {
-                <div @key="c.Id" style="border:1px solid #555; padding:8px; width:220px; text-align:center;">
-                    <img src="@c.ImageUrl" alt="@c.Name" style="width:100%; height:auto;" />
-                    <div style="margin-top:6px;"><strong>@c.Name</strong></div>
-
-                    <form method="post" action="@($"/deckbuilder/{DeckId}/add")" style="margin-top:8px;">
-                        <FormToken />
-                        <input type="hidden" name="cardId" value="@c.Id" />
-                        <button type="submit" disabled="@(DeckRules.TotalCards(deck) >= DeckRules.MaxCards)">Add</button>
-                    </form>
-
-                    <form method="get" action="@($"/deckbuilder/{DeckId}")" style="margin-top:6px;">
-                        <input type="hidden" name="details" value="@c.Id" />
-                        <input type="hidden" name="q" value="@searchTerm" />
-                        <input type="hidden" name="type" value="@filterTypeText" />
-                        <input type="hidden" name="page" value="@pageNumber" />
-                        <button type="submit">View Details</button>
-                    </form>
-                </div>
-            }
-        </div>
-    }
-    @if (results is not null && (pageNumber > 1 || results.HasMore))
-    {
-        <nav aria-label="Card search pages" style="margin-top:12px;">
-            @if (pageNumber > 1) { <a class="btn" href="@PageUrl(pageNumber - 1)">Previous page</a> }
-            <span>Page @pageNumber</span>
-            @if (results.HasMore && pageNumber < MaxPage) { <a class="btn" href="@PageUrl(pageNumber + 1)">Next page</a> }
-        </nav>
     }
 }
 
 @code {
     [Parameter] public Guid DeckId { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] private string? QueryTerm { get; set; }
+    [SupplyParameterFromQuery(Name = "type")] private string? QueryType { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] private string? QueryPage { get; set; }
+    [SupplyParameterFromQuery(Name = "details")] private string? QueryDetail { get; set; }
+    [SupplyParameterFromQuery(Name = "search")] private string? QuerySearch { get; set; }
 
+    private const int MaxPage = int.MaxValue / CardSearchPage.Size;
     private Deck? deck;
     private string filterTypeText = "";
     private string searchTerm = "";
-    private const int MaxPage = int.MaxValue / CardSearchPage.Size;
     private int pageNumber = 1;
     private CardSearchPage? results;
     private Card? detailCard;
+    private ElementReference dialog;
+    private Guid? shownDetail;
     private CancellationTokenSource? request;
+    private bool loading = true;
+    private bool restoredScroll;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -184,10 +182,16 @@ else
         using var operation = new CancellationTokenSource();
         request = operation;
         var cancellationToken = operation.Token;
+        var target = DeckId;
+        var term = QueryTerm ?? "";
+        var typeText = QueryType ?? "";
+        var page = int.TryParse(QueryPage, out var requestedPage) ? Math.Clamp(requestedPage, 1, MaxPage) : 1;
+        var detailId = Guid.TryParse(QueryDetail, out var id) ? id : (Guid?)null;
+        loading = true;
+        if (deck?.Id != target) deck = null;
+
         try
         {
-            var target = DeckId;
-            var query = QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
             var actor = await Sessions.ValidateAsync((await Authentication.GetAuthenticationStateAsync()).User, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (actor is null)
@@ -209,23 +213,19 @@ else
                 return;
             }
 
-            var typeText = query.TryGetValue("type", out var tVal) ? tVal.ToString() : "";
-            var term = query.TryGetValue("q", out var qVal) ? qVal.ToString() : "";
-            var page = query.TryGetValue("page", out var pVal) && int.TryParse(pVal, out var requestedPage)
-                ? Math.Clamp(requestedPage, 1, MaxPage) : 1;
             CardSearchPage? found = null;
-            if (!string.IsNullOrWhiteSpace(term) || !string.IsNullOrWhiteSpace(typeText))
+            if (QuerySearch == "1" || QueryTerm is not null || QueryType is not null)
             {
                 ECardType? type = Enum.TryParse<ECardType>(typeText, out var parsed) ? parsed : null;
                 found = await CardsSvc.SearchPageAsync(type, term, (page - 1) * CardSearchPage.Size, cancellationToken);
             }
 
             Card? detail = null;
-            if (query.TryGetValue("details", out var detStr) && Guid.TryParse(detStr, out var detId))
+            if (detailId is { } reference)
             {
-                detail = loaded.Cards.Select(x => x.Card).FirstOrDefault(c => c.Id == detId);
-                if (detail is null && found?.Items.Any(card => card.Id == detId) == true)
-                    detail = await CardsSvc.GetCardAsync(detId);
+                detail = loaded.Cards.Select(x => x.Card).FirstOrDefault(c => c.Id == reference);
+                if (detail is null && found?.Items.Any(card => card.Id == reference) == true)
+                    detail = await CardsSvc.GetCardAsync(reference);
             }
             cancellationToken.ThrowIfCancellationRequested();
             deck = loaded;
@@ -238,12 +238,57 @@ else
         catch (OperationCanceledException) when (operation.IsCancellationRequested) { }
         finally
         {
-            if (ReferenceEquals(request, operation)) request = null;
+            if (ReferenceEquals(request, operation))
+            {
+                request = null;
+                loading = false;
+            }
         }
     }
 
-    private string PageUrl(int page) => QueryHelpers.AddQueryString($"/deckbuilder/{DeckId}",
-        new Dictionary<string, string?> { ["q"] = searchTerm, ["type"] = filterTypeText, ["page"] = page.ToString() });
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!restoredScroll && deck is not null && !loading)
+        {
+            restoredScroll = true;
+            try { await JS.InvokeVoidAsync("unrestricted.restoreDeckScroll"); }
+            catch (JSDisconnectedException) { }
+        }
+        var previous = shownDetail;
+        var current = detailCard?.Id;
+        if (previous == current) return;
+        shownDetail = current;
+        try
+        {
+            if (current is { } id)
+                await JS.InvokeVoidAsync("unrestricted.showDetails", dialog, DetailId(id, false), DetailId(id, true));
+            else if (deck is not null)
+                await JS.InvokeVoidAsync("unrestricted.restoreDetailsFocus");
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private RenderFragment Pagination() => @<text>
+        @if (results is not null && (pageNumber > 1 || results.HasMore))
+        {
+            <nav class="pagination" aria-label="@Text["Card search pages"]">
+                @if (pageNumber > 1) { <a class="btn compact" href="@PageUrl(pageNumber - 1)">@Text["Previous page"]</a> }
+                <span aria-current="page">@Text["Page {0}", pageNumber]</span>
+                @if (results.HasMore && pageNumber < MaxPage) { <a class="btn compact" href="@PageUrl(pageNumber + 1)">@Text["Next page"]</a> }
+            </nav>
+        }
+    </text>;
+
+    private void CloseDetail() => Nav.NavigateTo(PageUrl(pageNumber), replace: true);
+    private string PageUrl(int page) => EditorUrl(page);
+    private string DetailUrl(Guid id) => EditorUrl(pageNumber, details: id);
+    private string EditUrl(string operation) => EditorUrl(pageNumber, operation: operation);
+    private string EditorUrl(int page, Guid? details = null, string? operation = null) =>
+        DeckEditorUrl.Build(DeckId, searchTerm, filterTypeText,
+            page.ToString(System.Globalization.CultureInfo.InvariantCulture), results is not null, details, operation);
+
+    private static string DetailId(Guid id, bool composition) => $"{(composition ? "deck" : "catalog")}-detail-{id:N}";
+    private static string ImageSource(string? source) => string.IsNullOrWhiteSpace(source) ? "/img/card-back.jpg" : source;
 
     public void Dispose() => request?.Cancel();
 }

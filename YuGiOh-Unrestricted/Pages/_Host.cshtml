@@ -1,30 +1,36 @@
-﻿@page "/"
+@page "/"
 @namespace YuGiOh_Unrestricted.Pages
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@using YuGiOh_Unrestricted.Localization
 @{
     Layout = null;
     var requestToken = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
+    var text = UiText.In(Request.Cookies[UiText.Cookie]);
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="@text.Language">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Yu-Gi-Oh! Unrestricted</title>
     <base href="~/" />
     <link href="css/site.css" rel="stylesheet" />
+    <link href="css/duel.css" rel="stylesheet" />
 </head>
 <body>
-    <app>
-        <component type="typeof(App)" render-mode="ServerPrerendered" param-RequestVerificationToken="requestToken" />
-    </app>
+    <component type="typeof(App)" render-mode="ServerPrerendered" param-RequestVerificationToken="requestToken" param-InitialLanguage="text.Language" />
     <div id="components-reconnect-modal" class="components-reconnect-hide" role="status">
-        <span class="reconnect-attempt">Browser connection interrupted. Reconnecting…</span>
-        <span class="reconnect-ended">The browser could not reconnect. <button type="button" onclick="location.reload()">Reload page</button></span>
+        @foreach (var language in new[] { UiText.English, UiText.In("pt-BR") })
+        {
+            <div class="reconnect-language" lang="@language.Language">
+                <span class="reconnect-attempt">@language["Browser connection interrupted. Reconnecting…"]</span>
+                <span class="reconnect-ended">@language["The browser could not reconnect."] <button class="btn" type="button" onclick="location.reload()">@language["Reload page"]</button></span>
+            </div>
+        }
     </div>
+    <script src="js/interface.js"></script>
     <script src="_framework/blazor.server.js"></script>
-    <script src="js/dialog.js"></script>
     <script src="js/duel-log.js"></script>
 </body>
 </html>

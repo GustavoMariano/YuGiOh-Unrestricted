@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Duel.Permission" xml:space="preserve"><value>{0} requested to {1}.</value></data>
+  <data name="Duel.SharedView" xml:space="preserve"><value>{0} can {1}.</value></data>
+  <data name="Duel.Log.LifeChanged" xml:space="preserve"><value>Changed own life points from {0} to {1}.</value></data>
+  <data name="Duel.Log.TargetLifeChanged" xml:space="preserve"><value>Changed {0}'s life points from {1} to {2}.</value></data>
+  <data name="Duel.Log.Coin" xml:space="preserve"><value>Coin: {0}.</value></data>
+  <data name="Duel.Log.DiceRolled" xml:space="preserve"><value>Dice: {0}.</value></data>
+  <data name="Duel.Log.PermissionRequested" xml:space="preserve"><value>Requested permission to {0}.</value></data>
+  <data name="Duel.Log.ActionCompleted" xml:space="preserve"><value>Completed action to {0}.</value></data>
+  <data name="Duel.Log.ActionCompleted.FaceDown" xml:space="preserve"><value>Completed action to {0} (face down).</value></data>
+  <data name="Duel.Log.ActionCompleted.FaceUp" xml:space="preserve"><value>Completed action to {0} (face up).</value></data>
+  <data name="Duel.Log.SharedViewOpened.One" xml:space="preserve"><value>Opened a shared view of {0} card {1}.</value></data>
+  <data name="Duel.Log.SharedViewOpened.Many" xml:space="preserve"><value>Opened a shared view of {0} cards {1}.</value></data>
+  <data name="Duel.Static.Started" xml:space="preserve"><value>The duel started and both decks were shuffled.</value></data>
+  <data name="Duel.Static.Ended" xml:space="preserve"><value>Ended the duel.</value></data>
+  <data name="Duel.Static.ConsentEnabled" xml:space="preserve"><value>Enabled general permission for the opponent.</value></data>
+  <data name="Duel.Static.ConsentDisabled" xml:space="preserve"><value>Disabled general permission for the opponent.</value></data>
+  <data name="Duel.Static.ConsentEndedOnDisconnect" xml:space="preserve"><value>General permission ended on disconnect.</value></data>
+  <data name="Duel.Static.PermissionApproved" xml:space="preserve"><value>Approved and completed a permission request.</value></data>
+  <data name="Duel.Static.PermissionDeclined" xml:space="preserve"><value>Declined a permission request.</value></data>
+  <data name="Duel.Static.PermissionCanceled" xml:space="preserve"><value>Canceled a permission request.</value></data>
+  <data name="Duel.Static.PermissionClosed" xml:space="preserve"><value>Closed a pending permission request.</value></data>
+  <data name="Duel.Static.PermissionStale" xml:space="preserve"><value>Closed a request whose resources were no longer current.</value></data>
+  <data name="Duel.Static.SharedViewEnded" xml:space="preserve"><value>Ended a shared card view.</value></data>
+  <data name="Duel.Static.SharedViewChanged" xml:space="preserve"><value>Ended a shared card view because its cards changed.</value></data>
+  <data name="Duel.Action.Draw" xml:space="preserve"><value>draw one card from {0}'s deck</value></data>
+  <data name="Duel.Action.Shuffle" xml:space="preserve"><value>shuffle {0}'s deck</value></data>
+  <data name="Duel.Action.Move" xml:space="preserve"><value>move a card {0} {1}</value></data>
+  <data name="Duel.Action.Flip" xml:space="preserve"><value>flip a card {0}</value></data>
+  <data name="Duel.Action.Position" xml:space="preserve"><value>change a card's position {0}</value></data>
+  <data name="Duel.Action.Reveal" xml:space="preserve"><value>change a card's visibility {0}</value></data>
+  <data name="Duel.Action.View.One" xml:space="preserve"><value>view {0} card {1}</value></data>
+  <data name="Duel.Action.View.Many" xml:space="preserve"><value>view {0} cards {1}</value></data>
+  <data name="Duel.Zone.Hand" xml:space="preserve"><value>hand</value></data>
+  <data name="Duel.Zone.Deck" xml:space="preserve"><value>deck</value></data>
+  <data name="Duel.Zone.Graveyard" xml:space="preserve"><value>graveyard</value></data>
+  <data name="Duel.Zone.FieldMonster" xml:space="preserve"><value>monster field</value></data>
+  <data name="Duel.Zone.FieldSpellTrap" xml:space="preserve"><value>spell/trap field</value></data>
+  <data name="Duel.Zone.FieldMagic" xml:space="preserve"><value>field zone</value></data>
+  <data name="Duel.Zone.Unowned" xml:space="preserve"><value>the {0}</value></data>
+  <data name="Duel.Zone.Owned" xml:space="preserve"><value>{0}'s {1}</value></data>
+  <data name="Duel.Zone.In.Feminine" xml:space="preserve"><value>in {0}</value></data>
+  <data name="Duel.Zone.In.Masculine" xml:space="preserve"><value>in {0}</value></data>
+  <data name="Duel.Zone.From.Feminine" xml:space="preserve"><value>from {0}</value></data>
+  <data name="Duel.Zone.From.Masculine" xml:space="preserve"><value>from {0}</value></data>
+  <data name="Duel.Zone.To.Feminine" xml:space="preserve"><value>to {0}</value></data>
+  <data name="Duel.Zone.To.Masculine" xml:space="preserve"><value>to {0}</value></data>
+  <data name="Duel.Action.Draw.Many" xml:space="preserve"><value>draw {0} cards from {1}'s deck</value></data>
+  <data name="Duel.Action.Move.Many" xml:space="preserve"><value>move {0} cards {1} {2}</value></data>
+  <data name="Duel.Zone.Banished" xml:space="preserve"><value>banished zone</value></data>
+</root>

@@ -1,0 +1,47 @@
+@inherits LocalizedComponent
+
+@if (Zone == ZoneType.Banished)
+{
+    <p class="muted">@Text["View only"]</p>
+}
+else
+{
+    @if (DuelZones.CanMove(Zone, ZoneType.FieldMonster))
+    {
+        <button class="btn compact" disabled="@Busy" @onclick="ChooseField">@Text["Place on my field"]</button>
+    }
+    @if (Zone != ZoneType.Hand || Opponent)
+    {
+        <button class="btn compact" disabled="@Busy" @onclick="() => Move.InvokeAsync(ZoneType.Hand)">@Text[Zone == ZoneType.Graveyard ? "Take to my hand" : "Move to my hand"]</button>
+    }
+    <button class="btn compact" disabled="@Busy" @onclick="() => Move.InvokeAsync(ZoneType.Deck)">@Text[DuelZones.TopOnly(Zone) ? "Return to the top of my deck" : "Return to my deck"]</button>
+    @if (DuelZones.CanMove(Zone, ZoneType.Graveyard))
+    {
+        <button class="btn compact" disabled="@Busy" @onclick="() => Move.InvokeAsync(ZoneType.Graveyard)">@Text["Send to Graveyard"]</button>
+    }
+    @if (Zone == ZoneType.Graveyard)
+    {
+        <button class="btn compact" disabled="@Busy" @onclick="() => Move.InvokeAsync(ZoneType.Banished)">@Text["Banish card"]</button>
+    }
+    @if (Zone is ZoneType.FieldMonster or ZoneType.FieldSpellTrap)
+    {
+        <button class="btn compact" disabled="@Busy" @onclick="() => Manipulate.InvokeAsync(DuelAction.Flip)">@Text["Flip face"]</button>
+    }
+    @if (DuelZones.CanManipulate(Zone, DuelAction.Position))
+    {
+        <button class="btn compact" disabled="@Busy" @onclick="() => Manipulate.InvokeAsync(DuelAction.Position)">@Text["Switch position"]</button>
+    }
+    @if (DuelZones.CanManipulate(Zone, DuelAction.Reveal))
+    {
+        <button class="btn compact" disabled="@Busy" @onclick="() => Manipulate.InvokeAsync(DuelAction.Reveal)">@Text["Toggle reveal"]</button>
+    }
+}
+
+@code {
+    [Parameter] public ZoneType Zone { get; set; }
+    [Parameter] public bool Opponent { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback ChooseField { get; set; }
+    [Parameter] public EventCallback<ZoneType> Move { get; set; }
+    [Parameter] public EventCallback<DuelAction> Manipulate { get; set; }
+}

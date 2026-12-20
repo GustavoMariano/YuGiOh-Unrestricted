@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Home" xml:space="preserve"><value>Início</value></data>
+  <data name="Lobby" xml:space="preserve"><value>Lobby</value></data>
+  <data name="Decks" xml:space="preserve"><value>Decks</value></data>
+  <data name="Login" xml:space="preserve"><value>Entrar</value></data>
+  <data name="Logout" xml:space="preserve"><value>Sair</value></data>
+  <data name="Language" xml:space="preserve"><value>Idioma</value></data>
+  <data name="Main navigation" xml:space="preserve"><value>Navegação principal</value></data>
+  <data name="Skip to content" xml:space="preserve"><value>Ir para o conteúdo</value></data>
+  <data name="Access unavailable" xml:space="preserve"><value>Acesso indisponível</value></data>
+  <data name="This page is unavailable to this account." xml:space="preserve"><value>Esta página está indisponível para esta conta.</value></data>
+  <data name="Sign in to continue" xml:space="preserve"><value>Entre para continuar</value></data>
+  <data name="You need to login." xml:space="preserve"><value>É preciso entrar na sua conta.</value></data>
+  <data name="Page not found" xml:space="preserve"><value>Página não encontrada</value></data>
+  <data name="Sorry, there’s nothing at this address." xml:space="preserve"><value>Este endereço não existe.</value></data>
+  <data name="Browser connection interrupted. Reconnecting…" xml:space="preserve"><value>A conexão do navegador foi interrompida. Reconectando…</value></data>
+  <data name="The browser could not reconnect." xml:space="preserve"><value>O navegador não conseguiu reconectar.</value></data>
+  <data name="Reload page" xml:space="preserve"><value>Recarregar página</value></data>
+  <data name="Welcome to your private duel table. Build a deck, share a room code and play a manual duel with friends." xml:space="preserve"><value>Bem-vindo à sua mesa de duelo privada. Monte um deck, compartilhe um código de sala e duele com seus amigos.</value></data>
+  <data name="Go to Lobby" xml:space="preserve"><value>Ir para o lobby</value></data>
+  <data name="Go to Decks" xml:space="preserve"><value>Ir para os decks</value></data>
+  <data name="Your Decks" xml:space="preserve"><value>Seus decks</value></data>
+  <data name="Use at least {0} characters for each field. Letters, numbers and symbols can be used alone or together." xml:space="preserve"><value>Use pelo menos {0} caracteres em cada campo. Letras, números e símbolos podem ser usados sozinhos ou combinados.</value></data>
+  <data name="Choose a nickname of {0}–{1} characters without leading or trailing spaces or control characters. Choose a password of {0}–{2} characters." xml:space="preserve"><value>Escolha um apelido de {0} a {1} caracteres, sem espaços no início ou no fim nem caracteres de controle. Escolha uma senha de {0} a {2} caracteres.</value></data>
+  <data name="Sign-in failed. Check your nickname and password." xml:space="preserve"><value>Não foi possível entrar. Confira seu apelido e sua senha.</value></data>
+  <data name="Registration request completed. Sign in with your credentials." xml:space="preserve"><value>Solicitação de cadastro concluída. Entre com seu apelido e sua senha.</value></data>
+  <data name="Nickname" xml:space="preserve"><value>Apelido</value></data>
+  <data name="Password" xml:space="preserve"><value>Senha</value></data>
+  <data name="Register" xml:space="preserve"><value>Cadastrar</value></data>
+  <data name="Enter your nickname." xml:space="preserve"><value>Informe seu apelido.</value></data>
+  <data name="Enter your password." xml:space="preserve"><value>Informe sua senha.</value></data>
+  <data name="Use at least {0} characters for the password." xml:space="preserve"><value>Use pelo menos {0} caracteres na senha.</value></data>
+  <data name="Build Decks" xml:space="preserve"><value>Montar decks</value></data>
+  <data name="Battle is unavailable or full." xml:space="preserve"><value>A sala está indisponível ou cheia.</value></data>
+  <data name="Battle could not be created." xml:space="preserve"><value>Não foi possível criar a sala.</value></data>
+  <data name="Create a battle" xml:space="preserve"><value>Criar uma sala</value></data>
+  <data name="Create Battle" xml:space="preserve"><value>Criar sala</value></data>
+  <data name="Join a battle" xml:space="preserve"><value>Entrar em uma sala</value></data>
+  <data name="Join Battle" xml:space="preserve"><value>Entrar na sala</value></data>
+  <data name="Battle code" xml:space="preserve"><value>Código da sala</value></data>
+  <data name="Share the battle code with the player you want to invite." xml:space="preserve"><value>Compartilhe o código da sala com quem vai jogar com você.</value></data>
+  <data name="Create new deck" xml:space="preserve"><value>Criar novo deck</value></data>
+  <data name="Create a deck" xml:space="preserve"><value>Criar um deck</value></data>
+  <data name="After creating a deck, use the catalog to add cards." xml:space="preserve"><value>Depois de criar um deck, use o catálogo para adicionar cartas.</value></data>
+  <data name="Create a deck and add cards before joining a duel." xml:space="preserve"><value>Crie um deck e adicione cartas antes de iniciar um duelo.</value></data>
+  <data name="Loading..." xml:space="preserve"><value>Carregando…</value></data>
+  <data name="No decks yet" xml:space="preserve"><value>Nenhum deck ainda</value></data>
+  <data name="Open" xml:space="preserve"><value>Abrir</value></data>
+  <data name="Open {0}" xml:space="preserve"><value>Abrir {0}</value></data>
+  <data name="{0} / {1} cards" xml:space="preserve"><value>{0} / {1} cartas</value></data>
+  <data name="Import Cards" xml:space="preserve"><value>Importar cartas</value></data>
+  <data name="Import" xml:space="preserve"><value>Importar</value></data>
+  <data name="Choose file" xml:space="preserve"><value>Escolher arquivo</value></data>
+  <data name="Choose NewCards.json, up to 10 MB, with cards in the data array." xml:space="preserve"><value>Escolha o arquivo NewCards.json, de até 10 MB, com as cartas no array data.</value></data>
+  <data name="Waiting for file..." xml:space="preserve"><value>Aguardando arquivo…</value></data>
+  <data name="Selected file: {0}" xml:space="preserve"><value>Arquivo selecionado · {0}</value></data>
+  <data name="No file selected." xml:space="preserve"><value>Nenhum arquivo selecionado.</value></data>
+  <data name="Invalid file name. Must be NewCards.json." xml:space="preserve"><value>Nome de arquivo inválido. Use NewCards.json.</value></data>
+  <data name="Starting import..." xml:space="preserve"><value>Importando…</value></data>
+  <data name="No cards found in JSON." xml:space="preserve"><value>Nenhuma carta encontrada no JSON.</value></data>
+  <data name="Import complete. Added {0} new cards, skipped {1}." xml:space="preserve"><value>Importação concluída. Cartas adicionadas · {0}. Cartas ignoradas · {1}.</value></data>
+  <data name="Import failed. Check the file and try again." xml:space="preserve"><value>Falha na importação. Confira o arquivo e tente novamente.</value></data>
+  <data name="Deck Builder" xml:space="preserve"><value>Editor de deck</value></data>
+  <data name="Deck name" xml:space="preserve"><value>Nome do deck</value></data>
+  <data name="Save Name" xml:space="preserve"><value>Salvar nome</value></data>
+  <data name="Deck unavailable." xml:space="preserve"><value>Deck indisponível.</value></data>
+  <data name="No cards in this deck yet." xml:space="preserve"><value>Ainda não há cartas neste deck.</value></data>
+  <data name="+ copy" xml:space="preserve"><value>+ cópia</value></data>
+  <data name="- remove" xml:space="preserve"><value>Remover</value></data>
+  <data name="Add Cards" xml:space="preserve"><value>Adicionar cartas</value></data>
+  <data name="Card name" xml:space="preserve"><value>Nome da carta</value></data>
+  <data name="Card type" xml:space="preserve"><value>Tipo de carta</value></data>
+  <data name="All" xml:space="preserve"><value>Todos</value></data>
+  <data name="Monster" xml:space="preserve"><value>Monstro</value></data>
+  <data name="Spell" xml:space="preserve"><value>Magia</value></data>
+  <data name="Trap" xml:space="preserve"><value>Armadilha</value></data>
+  <data name="Search" xml:space="preserve"><value>Buscar</value></data>
+  <data name="Search Results" xml:space="preserve"><value>Resultados da busca</value></data>
+  <data name="No search performed yet." xml:space="preserve"><value>Faça uma busca para ver as cartas do catálogo.</value></data>
+  <data name="No cards found." xml:space="preserve"><value>Nenhuma carta encontrada.</value></data>
+  <data name="Card search pages" xml:space="preserve"><value>Páginas de resultados</value></data>
+  <data name="Previous page" xml:space="preserve"><value>Página anterior</value></data>
+  <data name="Next page" xml:space="preserve"><value>Próxima página</value></data>
+  <data name="Page {0}" xml:space="preserve"><value>Página {0}</value></data>
+  <data name="Add" xml:space="preserve"><value>Adicionar</value></data>
+  <data name="View Details" xml:space="preserve"><value>Ver detalhes</value></data>
+  <data name="View details for {0}" xml:space="preserve"><value>Ver detalhes de {0}</value></data>
+  <data name="Close" xml:space="preserve"><value>Fechar</value></data>
+  <data name="ATK" xml:space="preserve"><value>ATQ</value></data>
+  <data name="DEF" xml:space="preserve"><value>DEF</value></data>
+  <data name="Level" xml:space="preserve"><value>Nível</value></data>
+  <data name="Battle" xml:space="preserve"><value>Duelo</value></data>
+  <data name="In play" xml:space="preserve"><value>Em jogo</value></data>
+  <data name="Preparing" xml:space="preserve"><value>Preparação</value></data>
+  <data name="Finished" xml:space="preserve"><value>Encerrado</value></data>
+  <data name="Connected" xml:space="preserve"><value>Conectado</value></data>
+  <data name="Waiting for the battle connection" xml:space="preserve"><value>Aguardando a conexão com o duelo</value></data>
+  <data name="Waiting for the battle connection…" xml:space="preserve"><value>Aguardando a conexão com o duelo…</value></data>
+  <data name="Join a battle from the lobby." xml:space="preserve"><value>Entre em uma sala pelo lobby.</value></data>
+  <data name="Select your deck" xml:space="preserve"><value>Escolha seu deck</value></data>
+  <data name="No decks found." xml:space="preserve"><value>Nenhum deck encontrado.</value></data>
+  <data name="Ready" xml:space="preserve"><value>Pronto</value></data>
+  <data name="Not ready" xml:space="preserve"><value>Ainda não está pronto</value></data>
+  <data name="Waiting..." xml:space="preserve"><value>Aguardando…</value></data>
+  <data name="You: {0}" xml:space="preserve"><value>Você · {0}</value></data>
+  <data name="Opponent: {0}" xml:space="preserve"><value>Adversário · {0}</value></data>
+  <data name="Waiting for the opponent" xml:space="preserve"><value>Aguardando o adversário</value></data>
+  <data name="Selected deck · {0} cards" xml:space="preserve"><value>Deck selecionado · {0} cartas</value></data>
+  <data name="The duel has ended." xml:space="preserve"><value>O duelo terminou.</value></data>
+  <data name="Duel panels" xml:space="preserve"><value>Painéis do duelo</value></data>
+  <data name="Card details" xml:space="preserve"><value>Detalhes da carta</value></data>
+  <data name="Log &amp; permissions" xml:space="preserve"><value>Log e permissões</value></data>
+  <data name="Hidden card" xml:space="preserve"><value>Carta oculta</value></data>
+  <data name="Face-down card" xml:space="preserve"><value>Carta virada para baixo</value></data>
+  <data name="View this card" xml:space="preserve"><value>Ver esta carta</value></data>
+  <data name="Place face down" xml:space="preserve"><value>Colocar virada para baixo</value></data>
+  <data name="Place in defense" xml:space="preserve"><value>Colocar em defesa</value></data>
+  <data name="Confirm &amp; choose slot" xml:space="preserve"><value>Confirmar e escolher posição</value></data>
+  <data name="Send to Graveyard" xml:space="preserve"><value>Enviar ao cemitério</value></data>
+  <data name="Flip face" xml:space="preserve"><value>Virar a carta</value></data>
+  <data name="Switch position" xml:space="preserve"><value>Mudar posição</value></data>
+  <data name="Toggle reveal" xml:space="preserve"><value>Alternar revelação</value></data>
+  <data name="Move to my hand" xml:space="preserve"><value>Mover para minha mão</value></data>
+  <data name="Move to opponent hand" xml:space="preserve"><value>Mover para a mão adversária</value></data>
+  <data name="Deck position" xml:space="preserve"><value>Posição no deck</value></data>
+  <data name="Top" xml:space="preserve"><value>Topo</value></data>
+  <data name="Middle" xml:space="preserve"><value>Meio</value></data>
+  <data name="Bottom" xml:space="preserve"><value>Fundo</value></data>
+  <data name="Return to my deck" xml:space="preserve"><value>Voltar para meu deck</value></data>
+  <data name="Return to opponent deck" xml:space="preserve"><value>Voltar para o deck adversário</value></data>
+  <data name="Close card" xml:space="preserve"><value>Fechar carta</value></data>
+  <data name="Choose an empty field slot." xml:space="preserve"><value>Escolha uma posição vazia no campo.</value></data>
+  <data name="Zone cards" xml:space="preserve"><value>Cartas da zona</value></data>
+  <data name="This zone is empty." xml:space="preserve"><value>Esta zona está vazia.</value></data>
+  <data name="Select hidden card" xml:space="preserve"><value>Selecionar carta oculta</value></data>
+  <data name="View selected" xml:space="preserve"><value>Ver selecionadas</value></data>
+  <data name="View all" xml:space="preserve"><value>Ver todas</value></data>
+  <data name="Draw for opponent" xml:space="preserve"><value>Comprar para o adversário</value></data>
+  <data name="Shuffle opponent deck" xml:space="preserve"><value>Embaralhar o deck adversário</value></data>
+  <data name="Close zone" xml:space="preserve"><value>Fechar zona</value></data>
+  <data name="Select a card or zone to see its details and available actions." xml:space="preserve"><value>Selecione uma carta ou zona para ver os detalhes e as ações disponíveis.</value></data>
+  <data name="Coin" xml:space="preserve"><value>Moeda</value></data>
+  <data name="Dice" xml:space="preserve"><value>Dado</value></data>
+  <data name="Coin: {0} · Dice: {1}" xml:space="preserve"><value>Moeda · {0} / Dado · {1}</value></data>
+  <data name="Heads" xml:space="preserve"><value>Cara</value></data>
+  <data name="Tails" xml:space="preserve"><value>Coroa</value></data>
+  <data name="Confirm end duel" xml:space="preserve"><value>Confirmar fim do duelo</value></data>
+  <data name="Keep playing" xml:space="preserve"><value>Continuar jogando</value></data>
+  <data name="End duel" xml:space="preserve"><value>Encerrar duelo</value></data>
+  <data name="Permissions" xml:space="preserve"><value>Permissões</value></data>
+  <data name="Allow all opponent actions without requesting authorization" xml:space="preserve"><value>Permitir todas as ações do adversário sem pedir autorização</value></data>
+  <data name="Pending" xml:space="preserve"><value>Pendente</value></data>
+  <data name="Approved" xml:space="preserve"><value>Aprovada</value></data>
+  <data name="Declined" xml:space="preserve"><value>Recusada</value></data>
+  <data name="Canceled" xml:space="preserve"><value>Cancelada</value></data>
+  <data name="Stale" xml:space="preserve"><value>Desatualizada</value></data>
+  <data name="Approve" xml:space="preserve"><value>Autorizar</value></data>
+  <data name="Decline" xml:space="preserve"><value>Recusar</value></data>
+  <data name="Cancel request" xml:space="preserve"><value>Cancelar solicitação</value></data>
+  <data name="End view" xml:space="preserve"><value>Encerrar visualização</value></data>
+  <data name="Player {0}" xml:space="preserve"><value>Jogador {0}</value></data>
+  <data name="Your field" xml:space="preserve"><value>Seu campo</value></data>
+  <data name="Opponent field" xml:space="preserve"><value>Campo adversário</value></data>
+  <data name="LP" xml:space="preserve"><value>PV</value></data>
+  <data name="Reconnecting" xml:space="preserve"><value>Reconectando</value></data>
+  <data name="Disconnected" xml:space="preserve"><value>Desconectado</value></data>
+  <data name="Opponent Hand" xml:space="preserve"><value>Mão adversária</value></data>
+  <data name="Your Hand" xml:space="preserve"><value>Sua mão</value></data>
+  <data name="Cards in hand" xml:space="preserve"><value>Cartas na mão</value></data>
+  <data name="Inspect hand ({0})" xml:space="preserve"><value>Ver mão ({0})</value></data>
+  <data name="Hand" xml:space="preserve"><value>Mão</value></data>
+  <data name="Deck" xml:space="preserve"><value>Deck</value></data>
+  <data name="Deck ({0})" xml:space="preserve"><value>Deck ({0})</value></data>
+  <data name="Graveyard" xml:space="preserve"><value>Cemitério</value></data>
+  <data name="Graveyard ({0})" xml:space="preserve"><value>Cemitério ({0})</value></data>
+  <data name="GY ({0})" xml:space="preserve"><value>Cem. ({0})</value></data>
+  <data name="Monsters" xml:space="preserve"><value>Monstros</value></data>
+  <data name="Spells &amp; traps" xml:space="preserve"><value>Magias e armadilhas</value></data>
+  <data name="Field" xml:space="preserve"><value>Campo</value></data>
+  <data name="Zone" xml:space="preserve"><value>Zona</value></data>
+  <data name="Draw 1" xml:space="preserve"><value>Comprar 1</value></data>
+  <data name="Shuffle" xml:space="preserve"><value>Embaralhar</value></data>
+  <data name="Place {0}" xml:space="preserve"><value>Colocar {0}</value></data>
+  <data name="S{0}" xml:space="preserve"><value>MA{0}</value></data>
+  <data name="M{0}" xml:space="preserve"><value>M{0}</value></data>
+  <data name="Permission activity" xml:space="preserve"><value>Atividade de permissões</value></data>
+  <data name="{0} · {1} · Place {2}" xml:space="preserve"><value>{0} · {1} · Colocar na posição {2}</value></data>
+  <data name="Duel log" xml:space="preserve"><value>Log do duelo</value></data>
+  <data name="No events yet." xml:space="preserve"><value>Nenhum evento ainda.</value></data>
+  <data name="Public duel log" xml:space="preserve"><value>Log público do duelo</value></data>
+  <data name="Duel log pages" xml:space="preserve"><value>Páginas do log do duelo</value></data>
+  <data name="Older events" xml:space="preserve"><value>Eventos anteriores</value></data>
+  <data name="Newer events" xml:space="preserve"><value>Eventos mais recentes</value></data>
+  <data name="Latest" xml:space="preserve"><value>Últimos eventos</value></data>
+  <data name="The browser connection was interrupted. Reconnecting…" xml:space="preserve"><value>A conexão do navegador foi interrompida. Reconectando…</value></data>
+  <data name="Waiting to confirm the last action. Synchronizing…" xml:space="preserve"><value>Aguardando confirmação da última ação. Sincronizando…</value></data>
+  <data name="Synchronizing battle…" xml:space="preserve"><value>Sincronizando o duelo…</value></data>
+  <data name="Reconnecting to the battle…" xml:space="preserve"><value>Reconectando ao duelo…</value></data>
+  <data name="The battle connection ended. Reopen the battle from the lobby." xml:space="preserve"><value>A conexão com o duelo terminou. Abra a sala novamente pelo lobby.</value></data>
+  <data name="The battle join was interrupted. Reopen the battle from the lobby." xml:space="preserve"><value>A entrada no duelo foi interrompida. Abra a sala novamente pelo lobby.</value></data>
+  <data name="Your session expired or was revoked. Sign in again." xml:space="preserve"><value>Sua sessão expirou ou foi revogada. Entre novamente.</value></data>
+  <data name="Session expired or revoked." xml:space="preserve"><value>A sessão expirou ou foi revogada.</value></data>
+  <data name="This battle connection was replaced by another tab or browser." xml:space="preserve"><value>Outra aba ou navegador substituiu esta conexão com o duelo.</value></data>
+  <data name="This battle expired while both players were disconnected." xml:space="preserve"><value>O duelo expirou enquanto os dois jogadores estavam desconectados.</value></data>
+  <data name="This battle was interrupted and its state is no longer available." xml:space="preserve"><value>O duelo foi interrompido e seu estado está indisponível.</value></data>
+  <data name="This older battle has no recorded state and is unavailable." xml:space="preserve"><value>Este duelo antigo não tem estado registrado e está indisponível.</value></data>
+  <data name="Battle is unavailable to this account." xml:space="preserve"><value>O duelo está indisponível para esta conta.</value></data>
+  <data name="The last action did not reach the battle. You can choose whether to try it again." xml:space="preserve"><value>A última ação não chegou ao duelo. Você pode tentar novamente.</value></data>
+  <data name="The battle is synchronized. Check the current state before repeating the last action." xml:space="preserve"><value>O duelo está sincronizado. Confira o estado atual antes de repetir a última ação.</value></data>
+  <data name="Synchronizing battle history…" xml:space="preserve"><value>Sincronizando o histórico do duelo…</value></data>
+  <data name="The battle state could not be saved. Try again." xml:space="preserve"><value>Não foi possível salvar o estado do duelo. Tente novamente.</value></data>
+  <data name="This command was already handled or is out of date." xml:space="preserve"><value>Este comando já foi processado ou está desatualizado.</value></data>
+  <data name="That command has invalid values." xml:space="preserve"><value>O comando contém valores inválidos.</value></data>
+  <data name="The duel has already started." xml:space="preserve"><value>O duelo já começou.</value></data>
+  <data name="This viewing session has ended." xml:space="preserve"><value>Esta visualização terminou.</value></data>
+  <data name="That deck is empty." xml:space="preserve"><value>Esse deck está vazio.</value></data>
+  <data name="The card, zone or target is unavailable for that action." xml:space="preserve"><value>A carta, a zona ou o alvo não está disponível para essa ação.</value></data>
+  <data name="The opponent is disconnected." xml:space="preserve"><value>O adversário está desconectado.</value></data>
+  <data name="That card view is already active." xml:space="preserve"><value>Essa visualização já está ativa.</value></data>
+  <data name="An identical request is already pending." xml:space="preserve"><value>Já existe uma solicitação idêntica pendente.</value></data>
+  <data name="Waiting for the opponent's permission." xml:space="preserve"><value>Aguardando autorização do adversário.</value></data>
+  <data name="Choose an available deck you own before starting." xml:space="preserve"><value>Escolha um dos seus decks disponíveis antes de começar.</value></data>
+  <data name="Choose a complete deck with 1–50 cards and at most 3 copies of each card." xml:space="preserve"><value>Escolha um deck completo com 1 a 50 cartas e até 3 cópias de cada carta.</value></data>
+  <data name="Start the duel first." xml:space="preserve"><value>Inicie o duelo primeiro.</value></data>
+  <data name="This pending request is unavailable to you." xml:space="preserve"><value>Esta solicitação pendente está indisponível para você.</value></data>
+  <data name="The requested resources changed; please submit a new request." xml:space="preserve"><value>Os recursos solicitados mudaram. Envie uma nova solicitação.</value></data>
+  <data name="Action completed." xml:space="preserve"><value>Ação concluída.</value></data>
+  <data name="That action is unavailable." xml:space="preserve"><value>Essa ação está indisponível.</value></data>
+  <data name="Duel.Permission" xml:space="preserve"><value>{0} pediu autorização para {1}.</value></data>
+  <data name="Duel.SharedView" xml:space="preserve"><value>{0} pode {1}.</value></data>
+  <data name="Duel.Log.LifeChanged" xml:space="preserve"><value>Alterou os próprios pontos de vida de {0} para {1}.</value></data>
+  <data name="Duel.Log.TargetLifeChanged" xml:space="preserve"><value>Alterou os pontos de vida de {0} de {1} para {2}.</value></data>
+  <data name="Life point amount for {0}" xml:space="preserve"><value>Quantidade de pontos de vida para {0}</value></data>
+  <data name="Add life points to {0}" xml:space="preserve"><value>Aumentar os pontos de vida de {0}</value></data>
+  <data name="Subtract life points from {0}" xml:space="preserve"><value>Diminuir os pontos de vida de {0}</value></data>
+  <data name="Duel.Log.Coin" xml:space="preserve"><value>Moeda: {0}.</value></data>
+  <data name="Duel.Log.DiceRolled" xml:space="preserve"><value>Dado: {0}.</value></data>
+  <data name="Duel.Log.PermissionRequested" xml:space="preserve"><value>Pediu autorização para {0}.</value></data>
+  <data name="Duel.Log.ActionCompleted" xml:space="preserve"><value>Concluiu a ação de {0}.</value></data>
+  <data name="Duel.Log.ActionCompleted.FaceDown" xml:space="preserve"><value>Concluiu a ação de {0} (virada para baixo).</value></data>
+  <data name="Duel.Log.ActionCompleted.FaceUp" xml:space="preserve"><value>Concluiu a ação de {0} (virada para cima).</value></data>
+  <data name="Duel.Log.SharedViewOpened.One" xml:space="preserve"><value>Abriu uma visualização compartilhada de {0} carta {1}.</value></data>
+  <data name="Duel.Log.SharedViewOpened.Many" xml:space="preserve"><value>Abriu uma visualização compartilhada de {0} cartas {1}.</value></data>
+  <data name="Duel.Static.Started" xml:space="preserve"><value>O duelo começou e os dois decks foram embaralhados.</value></data>
+  <data name="Duel.Static.Ended" xml:space="preserve"><value>Encerrou o duelo.</value></data>
+  <data name="Duel.Static.ConsentEnabled" xml:space="preserve"><value>Ativou o consentimento geral para o adversário.</value></data>
+  <data name="Duel.Static.ConsentDisabled" xml:space="preserve"><value>Desativou o consentimento geral para o adversário.</value></data>
+  <data name="Duel.Static.ConsentEndedOnDisconnect" xml:space="preserve"><value>O consentimento geral terminou ao desconectar.</value></data>
+  <data name="Duel.Static.PermissionApproved" xml:space="preserve"><value>Autorizou e concluiu uma solicitação.</value></data>
+  <data name="Duel.Static.PermissionDeclined" xml:space="preserve"><value>Recusou uma solicitação de autorização.</value></data>
+  <data name="Duel.Static.PermissionCanceled" xml:space="preserve"><value>Cancelou uma solicitação de autorização.</value></data>
+  <data name="Duel.Static.PermissionClosed" xml:space="preserve"><value>Encerrou uma solicitação pendente.</value></data>
+  <data name="Duel.Static.PermissionStale" xml:space="preserve"><value>Encerrou uma solicitação porque os recursos mudaram.</value></data>
+  <data name="Duel.Static.SharedViewEnded" xml:space="preserve"><value>Encerrou uma visualização compartilhada.</value></data>
+  <data name="Duel.Static.SharedViewChanged" xml:space="preserve"><value>Encerrou uma visualização compartilhada porque as cartas mudaram.</value></data>
+  <data name="Duel.Action.Draw" xml:space="preserve"><value>comprar uma carta do deck de {0}</value></data>
+  <data name="Duel.Action.Shuffle" xml:space="preserve"><value>embaralhar o deck de {0}</value></data>
+  <data name="Duel.Action.Move" xml:space="preserve"><value>mover uma carta {0} {1}</value></data>
+  <data name="Duel.Action.Flip" xml:space="preserve"><value>virar uma carta {0}</value></data>
+  <data name="Duel.Action.Position" xml:space="preserve"><value>mudar a posição de uma carta {0}</value></data>
+  <data name="Duel.Action.Reveal" xml:space="preserve"><value>mudar a visibilidade de uma carta {0}</value></data>
+  <data name="Duel.Action.View.One" xml:space="preserve"><value>ver {0} carta {1}</value></data>
+  <data name="Duel.Action.View.Many" xml:space="preserve"><value>ver {0} cartas {1}</value></data>
+  <data name="Duel.Zone.Hand" xml:space="preserve"><value>mão</value></data>
+  <data name="Duel.Zone.Deck" xml:space="preserve"><value>deck</value></data>
+  <data name="Duel.Zone.Graveyard" xml:space="preserve"><value>cemitério</value></data>
+  <data name="Duel.Zone.FieldMonster" xml:space="preserve"><value>campo de monstros</value></data>
+  <data name="Duel.Zone.FieldSpellTrap" xml:space="preserve"><value>campo de magias e armadilhas</value></data>
+  <data name="Duel.Zone.FieldMagic" xml:space="preserve"><value>campo</value></data>
+  <data name="Duel.Zone.Unowned" xml:space="preserve"><value>{0}</value></data>
+  <data name="Duel.Zone.Owned" xml:space="preserve"><value>{1} de {0}</value></data>
+  <data name="Duel.Zone.In.Feminine" xml:space="preserve"><value>na {0}</value></data>
+  <data name="Duel.Zone.In.Masculine" xml:space="preserve"><value>no {0}</value></data>
+  <data name="Duel.Zone.From.Feminine" xml:space="preserve"><value>da {0}</value></data>
+  <data name="Duel.Zone.From.Masculine" xml:space="preserve"><value>do {0}</value></data>
+  <data name="Duel.Zone.To.Feminine" xml:space="preserve"><value>para a {0}</value></data>
+  <data name="Duel.Zone.To.Masculine" xml:space="preserve"><value>para o {0}</value></data>
+  <data name="Duel.Action.Draw.Many" xml:space="preserve"><value>comprar {0} cartas do deck de {1}</value></data>
+  <data name="Duel.Action.Move.Many" xml:space="preserve"><value>mover {0} cartas {1} {2}</value></data>
+  <data name="There are not enough cards in that deck." xml:space="preserve"><value>Não há cartas suficientes nesse deck.</value></data>
+  <data name="Card preview" xml:space="preserve"><value>Prévia da carta</value></data>
+  <data name="Number of cards" xml:space="preserve"><value>Quantidade de cartas</value></data>
+  <data name="Draw cards" xml:space="preserve"><value>Comprar cartas</value></data>
+  <data name="Draw cards for opponent" xml:space="preserve"><value>Comprar cartas para o adversário</value></data>
+  <data name="Select multiple" xml:space="preserve"><value>Selecionar várias</value></data>
+  <data name="Cancel group selection" xml:space="preserve"><value>Cancelar seleção em grupo</value></data>
+  <data name="Cancel selection" xml:space="preserve"><value>Cancelar seleção</value></data>
+  <data name="Selected cards · {0}" xml:space="preserve"><value>Cartas selecionadas · {0}</value></data>
+  <data name="Destination player" xml:space="preserve"><value>Jogador de destino</value></data>
+  <data name="Move group to hand" xml:space="preserve"><value>Mover grupo para a mão</value></data>
+  <data name="Move group to graveyard" xml:space="preserve"><value>Mover grupo ao cemitério</value></data>
+  <data name="Move group to deck" xml:space="preserve"><value>Mover grupo para o deck</value></data>
+  <data name="Card actions" xml:space="preserve"><value>Ações da carta</value></data>
+  <data name="Choose destination" xml:space="preserve"><value>Escolher destino</value></data>
+  <data name="Select cards from the same zone." xml:space="preserve"><value>Selecione cartas da mesma zona.</value></data>
+  <data name="The selected cards changed. Select them again." xml:space="preserve"><value>As cartas selecionadas mudaram. Selecione novamente.</value></data>
+  <data name="Move to graveyard of {0}" xml:space="preserve"><value>Mover ao cemitério de {0}</value></data>
+  <data name="Move to deck of {0}" xml:space="preserve"><value>Mover para o deck de {0}</value></data>
+  <data name="Generate a random deck" xml:space="preserve"><value>Gerar deck aleatório</value></data>
+  <data name="Deck name (optional)" xml:space="preserve"><value>Nome do deck (opcional)</value></data>
+  <data name="Generate deck" xml:space="preserve"><value>Gerar deck</value></data>
+  <data name="Monsters with up to 4 stars" xml:space="preserve"><value>Monstros de até 4 estrelas</value></data>
+  <data name="Monsters with more than 4 stars" xml:space="preserve"><value>Monstros com mais de 4 estrelas</value></data>
+  <data name="Spell cards" xml:space="preserve"><value>Cartas mágicas</value></data>
+  <data name="Trap cards" xml:space="preserve"><value>Cartas armadilha</value></data>
+  <data name="Enter non-negative whole quantities with a total of at most {0} cards." xml:space="preserve"><value>Informe quantidades inteiras a partir de zero, com um total de até {0} cartas.</value></data>
+  <data name="{0} — requested {1}, available {2} distinct cards." xml:space="preserve"><value>{0} — quantidade solicitada {1}, cartas distintas disponíveis {2}.</value></data>
+  <data name="Maximum number of decks reached." xml:space="preserve"><value>Você atingiu o limite de decks.</value></data>
+  <data name="Banished cards" xml:space="preserve"><value>Cartas banidas</value></data>
+  <data name="Banished ({0})" xml:space="preserve"><value>Banidas ({0})</value></data>
+  <data name="Banished cards of {0} ({1})" xml:space="preserve"><value>Cartas banidas de {0} ({1})</value></data>
+  <data name="Move to banished zone of {0}" xml:space="preserve"><value>Mover para a zona de banidas de {0}</value></data>
+  <data name="Send to banished zone" xml:space="preserve"><value>Enviar à zona de banidas</value></data>
+  <data name="Move group to banished zone" xml:space="preserve"><value>Mover grupo para a zona de banidas</value></data>
+  <data name="Duel.Zone.Banished" xml:space="preserve"><value>setor de banidas</value></data>
+  <data name="Place on my field" xml:space="preserve"><value>Colocar no meu campo</value></data>
+  <data name="Take to my hand" xml:space="preserve"><value>Pegar para minha mão</value></data>
+  <data name="Return to the top of my deck" xml:space="preserve"><value>Retornar ao topo do meu deck</value></data>
+  <data name="Banish card" xml:space="preserve"><value>Banir carta</value></data>
+  <data name="Banish selected cards" xml:space="preserve"><value>Banir cartas selecionadas</value></data>
+  <data name="View only" xml:space="preserve"><value>Somente consulta</value></data>
+  <data name="Choose placement" xml:space="preserve"><value>Escolher posicionamento</value></data>
+  <data name="Summon" xml:space="preserve"><value>Invocar</value></data>
+  <data name="Set in defense" xml:space="preserve"><value>Posicionar</value></data>
+  <data name="Activate" xml:space="preserve"><value>Ativar</value></data>
+  <data name="Set face down" xml:space="preserve"><value>Preparar</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Face down" xml:space="preserve"><value>Face para baixo</value></data>
+  <data name="Face up" xml:space="preserve"><value>Face para cima</value></data>
+  <data name="Deck position: {0}" xml:space="preserve"><value>Posição no deck: {0}</value></data>
+  <data name="Slot {0}: {1}, {2}" xml:space="preserve"><value>Posição {0}: {1}, {2}</value></data>
+  <data name="Draw 1 from opponent deck" xml:space="preserve"><value>Comprar 1 do deck adversário</value></data>
+  <data name="Draw cards from opponent deck" xml:space="preserve"><value>Comprar cartas do deck adversário</value></data>
+</root>

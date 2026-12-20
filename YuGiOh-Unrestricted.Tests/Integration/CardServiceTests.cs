@@ -9,6 +9,33 @@ namespace YuGiOh_Unrestricted.Tests.Integration;
 public class CardServiceTests
 {
     [Fact]
+    public async Task PagedSearchSupportsLiteralCaseInsensitiveSubstringsAndEmptyTerms()
+    {
+        await using var database = new SqliteTestDatabase();
+        await using var db = database.CreateContext();
+        var token = TestContext.Current.CancellationToken;
+        await db.Database.MigrateAsync(token);
+        db.Cards.AddRange(Enumerable.Range(1, 51).Select(i =>
+            new Card { Name = $"Cave Skull {i:D2}", Type = ECardType.Monster }));
+        db.Cards.AddRange(new Card { Name = "Ritual Skull", Type = ECardType.Spell },
+            new Card { Name = "Sinal Ás_%", Type = ECardType.Trap });
+        await db.SaveChangesAsync(token);
+        var service = new CardService(database);
+        foreach (var term in new[] { "skull", "Skull", "SKULL", "sk" })
+        {
+            var first = await service.SearchPageAsync(ECardType.Monster, term, 0, token);
+            Assert.Equal(50, first.Items.Length);
+            Assert.True(first.HasMore);
+            var second = await service.SearchPageAsync(ECardType.Monster, term, 50, token);
+            Assert.Equal("Cave Skull 51", Assert.Single(second.Items).Name);
+            Assert.False(second.HasMore);
+        }
+        Assert.Equal(3, (await service.SearchPageAsync(null, "", 50, token)).Items.Length);
+        Assert.Equal("Ritual Skull", Assert.Single((await service.SearchPageAsync(ECardType.Spell, "", 0, token)).Items).Name);
+        Assert.Equal("Sinal Ás_%", Assert.Single((await service.SearchPageAsync(ECardType.Trap, "ás_%", 0, token)).Items).Name);
+    }
+
+    [Fact]
     public async Task GetCard_ReturnsPersistedCardByInternalIdAndNullWhenMissing()
     {
         await using var database = new SqliteTestDatabase();

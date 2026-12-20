@@ -1,0 +1,65 @@
+@page "/decks/random"
+@inherits LocalizedComponent
+@attribute [Authorize]
+@using YuGiOh_Unrestricted.Core.Services
+@using YuGiOh_Unrestricted.Infrastructure.Services.Implementations
+
+<section class="panel route-message">
+    <h1>@Text["Generate a random deck"]</h1>
+    @if (ErrorMessage is { } message)
+    {
+        <p class="notice" role="alert">@message</p>
+    }
+    <form class="form-stack random-deck" method="post" action="/decks/random">
+        <FormToken />
+        <label for="random-deck-name">@Text["Deck name (optional)"]</label>
+        <input id="random-deck-name" name="name" value="@Name" />
+        @foreach (var category in Enum.GetValues<RandomDeckCategory>())
+        {
+            var index = (int)category;
+            <label for="@category.ToString()">@CategoryLabel(category)</label>
+            <input id="@category.ToString()" name="@category.ToString()" type="number" inputmode="numeric"
+                   min="0" max="@DeckRules.MaxCards" step="1" @bind="counts[index]" @bind:event="oninput" />
+        }
+        <output aria-live="polite">@Text["{0} / {1} cards", Total, DeckRules.MaxCards]</output>
+        <div class="actions">
+            <button class="btn primary" type="submit">@Text["Generate deck"]</button>
+            <a class="btn quiet" href="/decks">@Text["Your Decks"]</a>
+        </div>
+    </form>
+</section>
+
+@code {
+    [SupplyParameterFromQuery] private string? Name { get; set; }
+    [SupplyParameterFromQuery] private int? LowLevelMonsters { get; set; }
+    [SupplyParameterFromQuery] private int? HighLevelMonsters { get; set; }
+    [SupplyParameterFromQuery] private int? Spells { get; set; }
+    [SupplyParameterFromQuery] private int? Traps { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+    [SupplyParameterFromQuery] private string? Category { get; set; }
+    [SupplyParameterFromQuery] private int? Requested { get; set; }
+    [SupplyParameterFromQuery] private int? Available { get; set; }
+
+    private int?[] counts = [];
+    private long Total => counts.Sum(count => (long)(count ?? 0));
+    private string? ErrorMessage => Error switch
+    {
+        "composition" => Text["Enter non-negative whole quantities with a total of at most {0} cards.", DeckRules.MaxCards],
+        "limit" => Text["Maximum number of decks reached."],
+        "availability" when Enum.TryParse<RandomDeckCategory>(Category, out var category) && Enum.IsDefined(category)
+            && Requested.HasValue && Available.HasValue =>
+            Text["{0} — requested {1}, available {2} distinct cards.", CategoryLabel(category), Requested, Available],
+        _ => null
+    };
+
+    protected override void OnParametersSet() =>
+        counts = [LowLevelMonsters ?? 0, HighLevelMonsters ?? 0, Spells ?? 0, Traps ?? 0];
+
+    private string CategoryLabel(RandomDeckCategory category) => Text[category switch
+    {
+        RandomDeckCategory.LowLevelMonsters => "Monsters with up to 4 stars",
+        RandomDeckCategory.HighLevelMonsters => "Monsters with more than 4 stars",
+        RandomDeckCategory.Spells => "Spell cards",
+        _ => "Trap cards"
+    }];
+}

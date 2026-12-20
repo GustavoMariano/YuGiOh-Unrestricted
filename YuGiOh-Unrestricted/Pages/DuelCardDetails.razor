@@ -1,0 +1,23 @@
+@inherits LocalizedComponent
+@using YuGiOh_Unrestricted.Core.Models.Enums
+
+<article class="duel-card-detail">
+    @if (!string.IsNullOrWhiteSpace(Card.ImageUrl))
+    {
+        <img class="inspector-art" src="@Card.ImageUrl" alt="@Card.Name" width="240" height="336" />
+    }
+    <h3>@Card.Name</h3>
+    @if (Card.Type is { } type && Enum.IsDefined(type))
+    {
+        <p class="muted duel-card-type">@Text[type.ToString()]</p>
+    }
+    <CardAttributes Attack="Card.Attack" Defense="Card.Defense" Level="Card.Level" />
+    @if (!string.IsNullOrWhiteSpace(Card.Description))
+    {
+        <p class="description">@Card.Description</p>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public CardDetails Card { get; set; } = default!;
+}

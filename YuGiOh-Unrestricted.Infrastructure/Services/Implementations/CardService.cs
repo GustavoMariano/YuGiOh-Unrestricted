@@ -26,25 +26,36 @@ public class CardService(IDbContextFactory<GameDbContext> contexts) : ICardServi
     public async Task<List<Card>> SearchAsync(ECardType? type, string? nameLike)
     {
         await using var db = await contexts.CreateDbContextAsync();
-        return await Search(db, type, nameLike).OrderBy(c => c.Name).ToListAsync();
+        var query = await SearchAsync(db, type, nameLike, CancellationToken.None);
+        return await query.OrderBy(c => c.Name).ToListAsync();
     }
 
     public async Task<CardSearchPage> SearchPageAsync(ECardType? type, string? nameLike, int offset, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
-        var rows = await Search(db, type, nameLike).OrderBy(c => c.Name).ThenBy(c => c.Id)
+        var query = await SearchAsync(db, type, nameLike, cancellationToken);
+        var rows = await query.OrderBy(c => c.Name).ThenBy(c => c.Id)
             .Skip(offset).Take(CardSearchPage.Size + 1).Select(c => new CardSearchItem(c.Id, c.Name, c.ImageUrl))
             .ToArrayAsync(cancellationToken);
         return rows.Length > CardSearchPage.Size ? new(rows[..CardSearchPage.Size], true) : new(rows, false);
     }
 
-    private static IQueryable<Card> Search(GameDbContext db, ECardType? type, string? nameLike)
+    private static async Task<IQueryable<Card>> SearchAsync(GameDbContext db, ECardType? type, string? nameLike,
+        CancellationToken cancellationToken)
     {
-        var q = db.Cards.AsNoTracking();
-        if (type.HasValue) q = q.Where(c => c.Type == type.Value);
-        if (!string.IsNullOrWhiteSpace(nameLike)) q = q.Where(c => c.Name.Contains(nameLike));
-        return q;
+        IQueryable<Card> cards = db.Cards;
+        if (!string.IsNullOrWhiteSpace(nameLike))
+        {
+            // SQLite's built-in case folding covers ASCII only. Match literal Unicode text without changing stored names.
+            await db.Database.OpenConnectionAsync(cancellationToken);
+            var connection = (SqliteConnection)db.Database.GetDbConnection();
+            connection.CreateFunction<string, string, bool>("card_name_contains",
+                static (name, term) => name.Contains(term, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
+            cards = db.Cards.FromSqlInterpolated($"SELECT * FROM Cards WHERE card_name_contains(Name, {nameLike})");
+        }
+        if (type.HasValue) cards = cards.Where(c => c.Type == type.Value);
+        return cards.AsNoTracking();
     }
 
     public async Task<Card?> GetCardAsync(Guid cardId)

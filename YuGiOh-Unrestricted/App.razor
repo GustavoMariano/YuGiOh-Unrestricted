@@ -1,30 +1,62 @@
+@inject IJSRuntime JS
+
 <CascadingAuthenticationState>
-<CascadingValue Name="FormVerificationToken" Value="RequestVerificationToken" IsFixed="true">
-    <Router AppAssembly="@typeof(App).Assembly">
-        <Found Context="routeData">
-            <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
-                <NotAuthorized Context="denied">
-                    @if (denied.User.Identity?.IsAuthenticated == true)
-                    {
-                        <p>This page is unavailable to this account.</p>
-                    }
-                    else
-                    {
-                        <p>You need to login. <a href="/login">Login</a></p>
-                    }
-                </NotAuthorized>
-            </AuthorizeRouteView>
-            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
-        </Found>
-        <NotFound>
-            <LayoutView Layout="@typeof(MainLayout)">
-                <p>Sorry, there’s nothing at this address.</p>
-            </LayoutView>
-        </NotFound>
-    </Router>
-</CascadingValue>
+    <CascadingValue Name="FormVerificationToken" Value="RequestVerificationToken" IsFixed="true">
+        <CascadingValue Value="text">
+            <CascadingValue Value="languageChanged" IsFixed="true">
+                <Router AppAssembly="@typeof(App).Assembly">
+                    <Found Context="routeData">
+                        <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+                            <NotAuthorized Context="denied">
+                                <section class="panel route-message">
+                                    @if (denied.User.Identity?.IsAuthenticated == true)
+                                    {
+                                        <h1>@text["Access unavailable"]</h1>
+                                        <p>@text["This page is unavailable to this account."]</p>
+                                    }
+                                    else
+                                    {
+                                        <h1>@text["Sign in to continue"]</h1>
+                                        <p>@text["You need to login."]</p>
+                                        <a class="btn primary" href="/login">@text["Login"]</a>
+                                    }
+                                </section>
+                            </NotAuthorized>
+                        </AuthorizeRouteView>
+                        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+                    </Found>
+                    <NotFound>
+                        <LayoutView Layout="@typeof(MainLayout)">
+                            <section class="panel route-message">
+                                <h1>@text["Page not found"]</h1>
+                                <p>@text["Sorry, there’s nothing at this address."]</p>
+                                <a class="btn" href="/">@text["Home"]</a>
+                            </section>
+                        </LayoutView>
+                    </NotFound>
+                </Router>
+            </CascadingValue>
+        </CascadingValue>
+    </CascadingValue>
 </CascadingAuthenticationState>
 
 @code {
     [Parameter] public string? RequestVerificationToken { get; set; }
+    [Parameter] public string? InitialLanguage { get; set; }
+
+    private UiText text = UiText.English;
+    private EventCallback<ChangeEventArgs> languageChanged;
+
+    protected override void OnInitialized()
+    {
+        text = UiText.In(InitialLanguage);
+        languageChanged = EventCallback.Factory.Create<ChangeEventArgs>(this, SelectLanguage);
+    }
+
+    private async Task SelectLanguage(ChangeEventArgs change)
+    {
+        text = UiText.In(change.Value?.ToString());
+        try { await JS.InvokeVoidAsync("unrestricted.language", UiText.Cookie, text.Language); }
+        catch (JSDisconnectedException) { }
+    }
 }

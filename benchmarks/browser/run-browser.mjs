@@ -45,7 +45,18 @@ try{
   const db=new DatabaseSync(dir+"/browser.sqlite");
   db.exec("BEGIN");
   const add=db.prepare("INSERT INTO Cards(Id,CardId,Name,Type,Description,ImageUrl) VALUES(?,?,?,?,?,?)");
-  for(let i=1;i<=1000;i++)add.run(crypto.randomUUID().toUpperCase(),500000+i,"Browser synthetic item "+String(i).padStart(5,"0"),i%3,"Synthetic large fixture","");
+  const art = ["#285978", "#69477b", "#845d37"].map((color, index) => {
+    const svg = [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 252">',
+      '<rect x="2" y="2" width="176" height="248" rx="9" fill="' + color + '" stroke="#dfbd87" stroke-width="4"/>',
+      '<rect x="14" y="14" width="152" height="224" rx="5" fill="none" stroke="#dfbd87"/>',
+      '<circle cx="90" cy="100" r="47" fill="#f1e4bd"/>',
+      '<path d="M90 60L132 123H48Z" fill="' + color + '"/>',
+      '<text x="90" y="190" text-anchor="middle" font-family="sans-serif" font-size="22" fill="white">Fixture ' + (index + 1) + '</text></svg>'
+    ].join("");
+    return "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
+  });
+  for(let i=1;i<=1000;i++)add.run(crypto.randomUUID().toUpperCase(),500000+i,"Browser synthetic item "+String(i).padStart(5,"0"),i%3,"Synthetic large fixture",art[i%3]);
   db.exec("COMMIT");
   const row=db.prepare("SELECT Id FROM Users WHERE Nickname=?").get(nickname);
   db.close();

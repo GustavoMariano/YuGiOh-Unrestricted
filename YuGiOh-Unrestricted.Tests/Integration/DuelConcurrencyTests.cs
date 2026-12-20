@@ -20,19 +20,20 @@ public class DuelConcurrencyTests
         Assert.All(draws, command => Assert.Equal(DuelStatus.Applied, command.Status));
         var life = await Parallel(duel, new(DuelAction.Life, Delta: -15), new(DuelAction.Life, Delta: 21));
         Assert.All(life, command => Assert.Equal(DuelStatus.Applied, command.Status));
-        Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.SetPermission, Enabled: true))).Status);
+        await duel.A.Act(new(DuelAction.Draw));
         var a = await duel.A.Sync();
-        var b = await duel.B.Sync();
-        var firstMove = new DuelCommand(DuelAction.Move, Target: b.Self.Seat, Reference: a.Self.Hand.Single().Reference, Zone: ZoneType.FieldMonster, Slot: 2);
-        var secondMove = firstMove with { Reference = b.Self.Hand.Single().Reference };
-        var contest = await Parallel(duel, firstMove, secondMove);
+        var firstMove = new DuelCommand(DuelAction.Move, Sequence: a.NextSequence, Reference: a.Self.Hand[0].Reference, Zone: ZoneType.FieldMonster, Slot: 2);
+        var secondMove = firstMove with { Reference = a.Self.Hand[1].Reference };
+        var contest = await Task.WhenAll(duel.A.Send(firstMove), duel.A.Send(secondMove));
         Assert.Single(contest, result => result.Status == DuelStatus.Applied);
-        Assert.Single(contest, result => result.Status == DuelStatus.Rejected);
+        Assert.Single(contest, result => result.Status == DuelStatus.OutOfSequence);
+        Assert.Equal(DuelStatus.Rejected, (await duel.A.Act(new(DuelAction.Move,
+            Reference: (await duel.A.Sync()).Self.Hand.Single().Reference, Zone: ZoneType.FieldMonster, Slot: 2))).Status);
         var final = await Both(duel);
         Assert.Equal(7985, final.Self.Life);
         Assert.Equal(8021, final.Opponent!.Life);
-        Assert.Single(final.Opponent.Monsters.OfType<DuelCardView>());
-        Assert.Equal(1, final.Self.Hand.Length + final.Opponent.Hand.Length);
+        Assert.Single(final.Self.Monsters.OfType<DuelCardView>());
+        Assert.Equal(2, final.Self.Hand.Length + final.Opponent.Hand.Length);
         Assert.Single(final.Log, entry => entry.Message.Contains("move a card", StringComparison.Ordinal));
     }
 
@@ -45,7 +46,7 @@ public class DuelConcurrencyTests
         var target = (await duel.B.Sync()).Self.Seat;
         var draw = new DuelCommand(DuelAction.Draw, Target: target);
         Assert.All(await Parallel(duel, draw, new(DuelAction.Shuffle)), result => Assert.Equal(DuelStatus.Applied, result.Status));
-        Assert.Single((await duel.B.Sync()).Self.Hand);
+        Assert.Single((await duel.A.Sync()).Self.Hand);
         var race = await Parallel(duel, draw, new(DuelAction.SetPermission));
         Assert.Equal(DuelStatus.Applied, race[1].Status);
         var final = await Both(duel);
@@ -53,13 +54,13 @@ public class DuelConcurrencyTests
         var disable = Assert.Single(final.Log, entry => entry.Message.StartsWith("Disabled general permission", StringComparison.Ordinal));
         if (race[0].Status == DuelStatus.Applied)
         {
-            Assert.Equal(2, final.Opponent.Hand.Length);
+            Assert.Equal(2, final.Self.Hand.Length);
             Assert.True(final.Log.Last(entry => entry.Message.Contains("draw one card", StringComparison.Ordinal)).Number < disable.Number);
         }
         else
         {
             Assert.Equal(DuelStatus.Pending, race[0].Status);
-            Assert.Single(final.Opponent.Hand);
+            Assert.Single(final.Self.Hand);
             Assert.True(Assert.Single(final.Log, entry => entry.Message.StartsWith("Requested permission", StringComparison.Ordinal)).Number > disable.Number);
         }
     }
@@ -75,9 +76,9 @@ public class DuelConcurrencyTests
         await duel.A.Act(new(DuelAction.Draw));
         var a = await duel.A.Sync();
         var reference = a.Self.Hand.Single().Reference;
-        var transfer = new DuelCommand(DuelAction.Move, Target: a.Opponent!.Seat, Reference: reference, Zone: ZoneType.Hand);
-        Assert.Equal(DuelStatus.Pending, (await duel.A.Act(transfer)).Status);
-        var receipt = await duel.B.Sync();
+        var transfer = new DuelCommand(DuelAction.Move, Reference: (await duel.B.Sync()).Opponent!.Hand.Single().Reference, Zone: ZoneType.Hand);
+        Assert.Equal(DuelStatus.Pending, (await duel.B.Act(transfer)).Status);
+        var receipt = await duel.A.Sync();
         var request = Assert.Single(receipt.Requests).Id;
         var approve = new DuelCommand(DuelAction.Approve, receipt.NextSequence, Reference: request);
         DuelResult approval;
@@ -87,10 +88,10 @@ public class DuelConcurrencyTests
             var runtime = duel.Host.Services.GetRequiredService<MatchRuntime>();
             var room = await seats.FindAsync(duel.Code, duel.A.UserId, Stop);
             Assert.NotNull(room);
-            var connectionId = duel.A.Connection.ConnectionId!;
+            var connectionId = duel.B.Connection.ConnectionId!;
             var begin = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var detach = Task.Run(async () => { await begin.Task; await runtime.DetachAsync(room.Id, connectionId); }, Stop);
-            var decide = Task.Run(async () => { await begin.Task; return await duel.B.Send(approve); }, Stop);
+            var decide = Task.Run(async () => { await begin.Task; return await duel.A.Send(approve); }, Stop);
             begin.TrySetResult();
             approval = await decide;
             await detach;
@@ -99,16 +100,18 @@ public class DuelConcurrencyTests
         {
             var command = competingChange == "cancel" ? new(DuelAction.Cancel, Reference: request)
                 : new DuelCommand(DuelAction.Move, Reference: reference, Zone: ZoneType.Graveyard);
-            var race = await Parallel(duel, command, approve);
+            var race = competingChange == "cancel"
+                ? await Parallel(duel, approve, command)
+                : await Task.WhenAll(duel.A.Send(command with { Sequence = receipt.NextSequence }), duel.A.Send(approve));
             Assert.Single(race, result => result.Status == DuelStatus.Applied);
-            approval = race[1];
+            approval = race[competingChange == "cancel" ? 0 : 1];
         }
 
-        var final = await duel.B.Sync();
+        var final = await duel.A.Sync();
         Assert.Equal(12, Cards(final.Self) + Cards(final.Opponent!));
-        Assert.Equal(approval.Status == DuelStatus.Applied ? 1 : 0, final.Self.Hand.Length);
+        Assert.Equal(approval.Status == DuelStatus.Applied ? 1 : 0, final.Opponent!.Hand.Length);
         Assert.DoesNotContain(final.Requests, item => item.Id == request && item.Status == PermissionStatus.Pending);
-        Assert.Equal(DuelStatus.Rejected, (await duel.B.Act(approve)).Status);
+        Assert.Equal(DuelStatus.Rejected, (await duel.A.Act(approve)).Status);
         Assert.Equal(approval.Status == DuelStatus.Applied ? 1 : 0, final.Log.Count(entry => entry.Message.StartsWith("Approved and completed", StringComparison.Ordinal)));
     }
 
@@ -158,6 +161,6 @@ public class DuelConcurrencyTests
         return a;
     }
 
-    private static int Cards(DuelPlayerView seat) => seat.Deck.Length + seat.Hand.Length + seat.Graveyard.Length +
+    private static int Cards(DuelPlayerView seat) => seat.Deck.Length + seat.Hand.Length + seat.Graveyard.Length + seat.Banished.Length +
         seat.Monsters.OfType<DuelCardView>().Count() + seat.Spells.OfType<DuelCardView>().Count() + (seat.Field is null ? 0 : 1);
 }

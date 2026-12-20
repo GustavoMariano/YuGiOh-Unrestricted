@@ -42,7 +42,12 @@ internal static class DuelInvariants
                 Assert.False(x.Card.Revealed);
             }
             if (x.Zone.Type == ZoneType.Hand) Assert.False(x.Card.FaceDown);
-            if (!DuelZones.IsField(x.Zone.Type)) Assert.False(x.Card.Defense);
+            if (x.Zone.Type is ZoneType.Graveyard or ZoneType.Banished or ZoneType.FieldMagic)
+            {
+                Assert.False(x.Card.FaceDown);
+                Assert.True(x.Card.Revealed);
+            }
+            if (x.Zone.Type != ZoneType.FieldMonster) Assert.False(x.Card.Defense);
         });
 
         var projections = state.Seats.Select(state.Project).ToArray();
@@ -82,6 +87,13 @@ internal static class DuelInvariants
         var expected = zone.Cards.Select(card => card?.Project(owner, zone.Type));
         if (!owner && zone.Type is ZoneType.Hand or ZoneType.Deck) expected = expected.OrderBy(card => card!.Reference);
         Assert.Equal(expected, projected);
+        if (zone.Type is ZoneType.Graveyard or ZoneType.Banished or ZoneType.FieldMagic)
+            Assert.All(projected.OfType<DuelCardView>(), card =>
+            {
+                Assert.NotNull(card.Details);
+                Assert.False(card.FaceDown);
+                Assert.True(card.Published);
+            });
 
         if (!owner)
         {
@@ -99,6 +111,7 @@ internal static class DuelInvariants
         ZoneType.Deck => view.Deck,
         ZoneType.Hand => view.Hand,
         ZoneType.Graveyard => view.Graveyard,
+        ZoneType.Banished => view.Banished,
         ZoneType.FieldMonster => view.Monsters,
         ZoneType.FieldSpellTrap => view.Spells,
         _ => [view.Field]

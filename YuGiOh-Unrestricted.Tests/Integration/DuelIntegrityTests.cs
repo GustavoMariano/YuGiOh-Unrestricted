@@ -85,7 +85,7 @@ public class DuelIntegrityTests
         await using var fixture = new DuelFixture();
         await fixture.Initialize();
         var initial = await fixture.A.Sync();
-        var malformed = new { action = DuelAction.Draw, sequence = initial.NextSequence, quantity = 5 };
+        var malformed = new { action = DuelAction.Draw, sequence = initial.NextSequence, quantity = initial.Self.Deck.Length + 1 };
         var rejected = await fixture.A.Connection.InvokeAsync<DuelResult>("Execute", malformed, Stop);
         Assert.Equal(DuelStatus.Rejected, rejected.Status);
         Assert.Equal(initial.Log, (await fixture.A.Sync()).Log);

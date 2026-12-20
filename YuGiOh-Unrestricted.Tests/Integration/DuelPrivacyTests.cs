@@ -24,7 +24,7 @@ public class DuelPrivacyTests
 
         Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.Draw))).Status);
         var ownedCard = Assert.Single((await duel.B.Sync()).Self.Hand);
-        Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.Move, Reference: ownedCard.Reference, Zone: ZoneType.FieldMonster, Enabled: true))).Status);
+        Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.Move, Reference: ownedCard.Reference, Zone: ZoneType.FieldMonster, Enabled: true, Defense: true))).Status);
         var field = Assert.Single((await duel.A.Sync()).Opponent!.Monsters.OfType<DuelCardView>());
         Assert.Null(field.Details);
         var latest = await duel.A.Sync();
@@ -117,11 +117,11 @@ public class DuelPrivacyTests
         Assert.Equal(DuelStatus.OutOfSequence, (await duel.A.Send(coin)).Status);
         Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.Dice))).Status);
         Assert.Equal(DuelStatus.Applied, (await duel.A.Act(new(DuelAction.Life, Delta: -1500))).Status);
-        Assert.Equal(DuelStatus.Rejected, (await duel.B.Act(new(DuelAction.Life, Target: baseline.Self.Seat, Delta: -700))).Status);
+        Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.Life, Target: baseline.Self.Seat, Delta: -700))).Status);
         var next = await duel.B.Sync();
-        Assert.Equal(baseline.Log.Length + 3, next.Log.Length);
+        Assert.Equal(baseline.Log.Length + 4, next.Log.Length);
         Assert.Single(next.Log, item => item.Message.Contains("8000 to 6500", StringComparison.Ordinal));
-        Assert.Equal(6500, next.Opponent!.Life);
+        Assert.Equal(5800, next.Opponent!.Life);
         Assert.Equal((await duel.A.Sync()).Log, next.Log);
         Assert.All(next.Log, entry => Assert.NotEqual(default, entry.Time));
     }

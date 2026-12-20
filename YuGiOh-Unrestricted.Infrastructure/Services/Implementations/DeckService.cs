@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using YuGiOh_Unrestricted.Core.Models;
+using YuGiOh_Unrestricted.Core.Models.Enums;
 using YuGiOh_Unrestricted.Core.Services;
 using YuGiOh_Unrestricted.Infrastructure.Data;
 using YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
@@ -25,7 +26,18 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
             .ToListAsync();
     }
 
-    public async Task<Deck> CreateDeckAsync(Guid userId, string? name = null)
+    public Task<Deck> CreateDeckAsync(Guid userId, string? name = null) => CreateAsync(userId, name, null);
+
+    public Task<Deck> GenerateDeckAsync(Guid userId, RandomDeckComposition composition, string? name = null)
+    {
+        if (composition.LowLevelMonsters < 0 || composition.HighLevelMonsters < 0 ||
+            composition.Spells < 0 || composition.Traps < 0 || composition.Total > DeckRules.MaxCards)
+            throw new InvalidDeckCompositionException();
+
+        return CreateAsync(userId, name, composition);
+    }
+
+    private async Task<Deck> CreateAsync(Guid userId, string? name, RandomDeckComposition? composition)
     {
         await using var db = await contexts.CreateDbContextAsync();
         // SQLite's write transaction covers the read and insert across independent connections.
@@ -36,6 +48,31 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
             throw new DeckLimitReachedException();
 
         var d = new Deck { UserId = userId, Name = name ?? $"Deck {count + 1}" };
+        if (composition is not null)
+        {
+            var catalog = await db.Cards.Select(card => new { card.Id, card.Type, card.Level }).ToListAsync();
+            var categories = new[]
+            {
+                (Category: RandomDeckCategory.LowLevelMonsters, Count: composition.LowLevelMonsters,
+                    Cards: catalog.Where(card => card.Type == ECardType.Monster && card.Level is >= 0 and <= 4)),
+                (Category: RandomDeckCategory.HighLevelMonsters, Count: composition.HighLevelMonsters,
+                    Cards: catalog.Where(card => card.Type == ECardType.Monster && card.Level is > 4)),
+                (Category: RandomDeckCategory.Spells, Count: composition.Spells,
+                    Cards: catalog.Where(card => card.Type == ECardType.Spell)),
+                (Category: RandomDeckCategory.Traps, Count: composition.Traps,
+                    Cards: catalog.Where(card => card.Type == ECardType.Trap))
+            };
+            foreach (var (category, requested, cards) in categories)
+            {
+                if (requested == 0) continue;
+                var eligible = cards.Select(card => card.Id).ToArray();
+                if (eligible.Length < requested)
+                    throw new InsufficientDeckCardsException(category, requested, eligible.Length);
+                Random.Shared.Shuffle(eligible);
+                foreach (var cardId in eligible.Take(requested))
+                    d.Cards.Add(new DeckCard { CardId = cardId, Count = 1 });
+            }
+        }
         db.Decks.Add(d);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -129,3 +166,12 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
 
 public sealed class DeckUnavailableException() : InvalidOperationException("Deck not found.");
 public sealed class DeckLimitReachedException() : InvalidOperationException("Maximum number of decks reached.");
+public enum RandomDeckCategory { LowLevelMonsters, HighLevelMonsters, Spells, Traps }
+public sealed class InvalidDeckCompositionException() : InvalidOperationException("Invalid deck composition.");
+public sealed class InsufficientDeckCardsException(RandomDeckCategory category, int requested, int available)
+    : InvalidOperationException("The catalog has insufficient cards in the requested category.")
+{
+    public RandomDeckCategory Category { get; } = category;
+    public int Requested { get; } = requested;
+    public int Available { get; } = available;
+}

@@ -1,0 +1,25 @@
+using Microsoft.AspNetCore.WebUtilities;
+
+namespace YuGiOh_Unrestricted;
+
+internal static class DeckEditorUrl
+{
+    public static string Build(Guid deckId, string? term, string? type, string? page, bool searched,
+        Guid? details = null, string? operation = null)
+    {
+        var path = $"/deckbuilder/{deckId}";
+        if (operation is not null) path += $"/{operation}";
+        return QueryHelpers.AddQueryString(path, new Dictionary<string, string?>
+        {
+            ["q"] = string.IsNullOrEmpty(term) ? null : term,
+            ["type"] = string.IsNullOrEmpty(type) ? null : type,
+            ["page"] = string.IsNullOrEmpty(page) || page == "1" ? null : page,
+            ["search"] = searched ? "1" : null,
+            ["details"] = details?.ToString()
+        });
+    }
+
+    public static string AfterEdit(Guid deckId, IQueryCollection query) =>
+        Build(deckId, query["q"], query["type"], query["page"], query["search"] == "1" ||
+            query.ContainsKey("q") || query.ContainsKey("type"));
+}

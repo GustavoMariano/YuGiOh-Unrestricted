@@ -1,44 +1,47 @@
-﻿@page "/login"
+@page "/login"
+@inherits LocalizedComponent
 
-<h3>Login</h3>
+<section class="panel auth-panel">
+    <h1>@Text["Login"]</h1>
+    <p class="muted">@Text["Use at least {0} characters for each field. Letters, numbers and symbols can be used alone or together.", AccountService.MinimumCredentialLength]</p>
 
-@if (Error == "1")
-{
-    <p role="alert">Sign-in failed. Check your nickname and password.</p>
-}
-else if (Error == "input")
-{
-    <p role="alert">
-        Choose a new nickname of @AccountService.MinimumCredentialLength–@AccountService.MaximumNicknameLength characters
-        without leading or trailing spaces or control characters.
-        Choose a password of @AccountService.MinimumCredentialLength–@AccountService.MaximumPasswordLength characters.
-        Letters, numbers and symbols are accepted on their own or in any combination.
-    </p>
-}
-else if (Registered == "1")
-{
-    <p role="status">Registration request completed. Sign in with your credentials.</p>
-}
+    @if (Error == "1")
+    {
+        <p class="notice error" role="alert">@Text["Sign-in failed. Check your nickname and password."]</p>
+    }
+    else if (Error == "input")
+    {
+        <p class="notice error" role="alert">@Text["Choose a nickname of {0}–{1} characters without leading or trailing spaces or control characters. Choose a password of {0}–{2} characters.", AccountService.MinimumCredentialLength, AccountService.MaximumNicknameLength, AccountService.MaximumPasswordLength]</p>
+    }
+    else if (Registered == "1")
+    {
+        <p class="notice success" role="status">@Text["Registration request completed. Sign in with your credentials."]</p>
+    }
 
-<form method="post" action="/auth/login">
-    <FormToken />
-    <div style="display:flex; flex-direction:column; gap:8px; max-width:320px;">
-        <input name="nickname" placeholder="Nickname" aria-label="Nickname" autocomplete="username" required />
-        <input name="password" placeholder="Password" aria-label="Password" type="password"
+    <form method="post" action="/auth/login" class="form-stack">
+        <FormToken />
+        <label for="nickname">@Text["Nickname"]</label>
+        <input id="nickname" name="nickname" autocomplete="username" data-error-required="@Text["Enter your nickname."]" required />
+        <label for="password">@Text["Password"]</label>
+        <input id="password" name="password" type="password" autocomplete="current-password"
+               data-error-required="@Text["Enter your password."]"
+               data-error-short="@Text["Use at least {0} characters for the password.", AccountService.MinimumCredentialLength]"
                minlength="@AccountService.MinimumCredentialLength" required />
-        <button type="submit">Login</button>
-        <button type="submit" formaction="/auth/register">Register</button>
-    </div>
-</form>
+        <div class="actions auth-actions">
+            <button class="btn primary" type="submit">@Text["Login"]</button>
+            <button class="btn" type="submit" formaction="/auth/register">@Text["Register"]</button>
+        </div>
+    </form>
 
-<AuthorizeView>
-    <Authorized>
-        <form method="post" action="/auth/logout" style="margin-top:12px;">
-            <FormToken />
-            <button type="submit">Logout</button>
-        </form>
-    </Authorized>
-</AuthorizeView>
+    <AuthorizeView>
+        <Authorized>
+            <form method="post" action="/auth/logout" class="auth-logout">
+                <FormToken />
+                <button class="btn quiet" type="submit">@Text["Logout"]</button>
+            </form>
+        </Authorized>
+    </AuthorizeView>
+</section>
 
 @code {
     [SupplyParameterFromQuery] public string? Error { get; set; }

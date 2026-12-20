@@ -58,7 +58,13 @@ public partial class Battle
     {
         if (firstRender) CircuitPresence.Changed += CircuitChangedAsync;
         var code = MatchSeats.Normalize(Code ?? QueryCode);
-        if (disposed || runningCode == code) return;
+        if (disposed) return;
+        await BindGesturesAsync(firstRender);
+        if (runningCode == code)
+        {
+            await FocusBattleControlAsync();
+            return;
+        }
         runningCode = code;
         var prior = link;
         link = null;
@@ -325,6 +331,7 @@ public partial class Battle
         feedback = message;
         if (view is not null) view = view with { Views = [], Requests = [] };
         CloseZone();
+        ResetInteractions();
         StateHasChanged();
     }
 
@@ -372,5 +379,6 @@ public partial class Battle
         disposed = true;
         CircuitPresence.Changed -= CircuitChangedAsync;
         if (link is { } page) await StopPageAsync(page);
+        await DetachGesturesAsync();
     }
 }

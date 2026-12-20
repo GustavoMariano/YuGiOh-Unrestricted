@@ -1,0 +1,81 @@
+@inherits LocalizedComponent
+
+<fieldset class="duel-controls permissions" disabled="@(!CanSend)">
+    <legend>@Text["Permissions"]</legend>
+    <label class="consent">
+        <input type="checkbox" checked="@View.Self.AllowOpponent" disabled="@Busy" @onchange="Toggle" />
+        <span>@Text["Allow all opponent actions without requesting authorization"]</span>
+    </label>
+    @if (View.Requests.Length > 0 || View.Views.Length > 0)
+    {
+        <div class="permission-activity" tabindex="0" aria-label="@Text["Permission activity"]">
+            @foreach (var request in View.Requests.OrderBy(RequestPriority))
+            {
+                var pending = request.Status == PermissionStatus.Pending;
+                var summary = DuelText.Permission(Text, SeatName(request.RequestedBy), request);
+                <div @key="request.Id" class="permission-request @(pending && request.Affected == View.Self.Seat ? "action-required" : "")">
+                    <p lang="@summary.Language">@summary.Value</p>
+                    @if (request.Placement is { } position)
+                    {
+                        <p class="muted">@(request.SummaryText?.DestinationZone == ZoneType.Deck
+                            ? Text["Deck position: {0}", Text[position.DeckPosition.ToString()]]
+                            : Text["Slot {0}: {1}, {2}", position.Slot + 1, Text[position.FaceDown ? "Face down" : "Face up"],
+                                Text[position.Defense ? "Horizontal" : "Vertical"]])</p>
+                    }
+                    @if (request.SelectedCardNames is { } selectedCards)
+                    {
+                        <ol class="duel-request-cards">
+                            @foreach (var name in selectedCards) { <li>@(name ?? Text["Hidden card"])</li> }
+                        </ol>
+                    }
+                    <span class="request-status">@Text[request.Status.ToString()]</span>
+                    @if (pending && request.Affected == View.Self.Seat)
+                    {
+                        <div class="actions">
+                            <button class="btn compact primary" disabled="@Busy" @onclick="() => Execute.InvokeAsync(new(DuelAction.Approve, Reference: request.Id))">@Text["Approve"]</button>
+                            <button class="btn compact" disabled="@Busy" @onclick="() => Execute.InvokeAsync(new(DuelAction.Decline, Reference: request.Id))">@Text["Decline"]</button>
+                        </div>
+                    }
+                    else if (pending && request.RequestedBy == View.Self.Seat)
+                    {
+                        <button class="btn compact" disabled="@Busy" @onclick="() => Execute.InvokeAsync(new(DuelAction.Cancel, Reference: request.Id))">@Text["Cancel request"]</button>
+                    }
+                </div>
+            }
+            @foreach (var shared in View.Views)
+            {
+                var summary = DuelText.SharedView(Text, SeatName(shared.RequestedBy), shared);
+                <div @key="shared.Id" class="shared-card-view">
+                    <p lang="@summary.Language">@summary.Value</p>
+                    @if (shared.Cards is { } visible)
+                    {
+                        <ul>
+                            @for (var i = 0; i < visible.Length; i++)
+                            {
+                                var index = i;
+                                var card = visible[index];
+                                <li><button class="btn compact quiet" @onclick="() => Inspect.InvokeAsync((shared.Id, index))">@card.Name</button> @card.Description</li>
+                            }
+                        </ul>
+                    }
+                    <button class="btn compact" disabled="@Busy" @onclick="() => Execute.InvokeAsync(new(DuelAction.EndView, Reference: shared.Id))">@Text["End view"]</button>
+                </div>
+            }
+        </div>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public DuelView View { get; set; } = default!;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool CanSend { get; set; }
+    [Parameter] public EventCallback<DuelCommand> Execute { get; set; }
+    [Parameter] public EventCallback<ChangeEventArgs> Toggle { get; set; }
+    [Parameter] public EventCallback<(Guid View, int Index)> Inspect { get; set; }
+
+    private int RequestPriority(PermissionView request) => request.Status != PermissionStatus.Pending
+        ? 2 : request.Affected == View.Self.Seat ? 0 : 1;
+
+    private string SeatName(int seat) => seat == View.Self.Seat
+        ? View.Self.Name : View.Opponent?.Name ?? Text["Player {0}", seat];
+}

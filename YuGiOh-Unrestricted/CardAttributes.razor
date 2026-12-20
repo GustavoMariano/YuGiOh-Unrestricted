@@ -1,0 +1,16 @@
+@inherits LocalizedComponent
+
+@if (Attack.HasValue || Defense.HasValue || Level.HasValue)
+{
+    <dl class="card-attributes">
+        @if (Attack is { } attack) { <div><dt>@Text["ATK"]</dt><dd>@attack</dd></div> }
+        @if (Defense is { } defense) { <div><dt>@Text["DEF"]</dt><dd>@defense</dd></div> }
+        @if (Level is { } level) { <div><dt>@Text["Level"]</dt><dd>@level</dd></div> }
+    </dl>
+}
+
+@code {
+    [Parameter] public int? Attack { get; set; }
+    [Parameter] public int? Defense { get; set; }
+    [Parameter] public int? Level { get; set; }
+}

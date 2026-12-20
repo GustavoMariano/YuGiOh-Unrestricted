@@ -1,11 +1,34 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-<div class="topbar">
-    <a href="/">Home</a> | <a href="/login">Login</a> | <a href="/lobby">Lobby</a> | <a href="/decks">Decks</a>
-    <AuthorizeView>
-        <Authorized><span style="float:right">User: @context.User.Identity?.Name</span></Authorized>
-    </AuthorizeView>
-</div>
-<div class="body">
+<header class="topbar">
+    <a class="skip-link" href="#main">@Text["Skip to content"]</a>
+    <div class="topbar-inner">
+        <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">◇</span>Unrestricted</a>
+        <nav class="site-nav" aria-label="@Text["Main navigation"]">
+            <NavLink href="/" Match="NavLinkMatch.All">@Text["Home"]</NavLink>
+            <NavLink href="/lobby">@Text["Lobby"]</NavLink>
+            <NavLink href="/decks">@Text["Decks"]</NavLink>
+            <NavLink href="/login">@Text["Login"]</NavLink>
+        </nav>
+        <div class="site-tools">
+            <AuthorizeView>
+                <Authorized><a class="account-name" href="/login">@context.User.Identity?.Name</a></Authorized>
+            </AuthorizeView>
+            <label class="language-control">
+                <span class="sr-only">@Text["Language"]</span>
+                <select value="@Text.Language" @onchange="LanguageChanged">
+                    <option value="en" lang="en" selected="@(Text.Language == "en")">English</option>
+                    <option value="pt-BR" lang="pt-BR" selected="@(Text.Language == "pt-BR")">Português</option>
+                </select>
+            </label>
+        </div>
+    </div>
+</header>
+<main id="main" class="body" tabindex="-1">
     @Body
-</div>
+</main>
+
+@code {
+    [CascadingParameter] private UiText Text { get; set; } = UiText.English;
+    [CascadingParameter] private EventCallback<ChangeEventArgs> LanguageChanged { get; set; }
+}

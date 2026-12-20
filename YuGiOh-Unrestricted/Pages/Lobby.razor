@@ -1,23 +1,40 @@
 @page "/lobby"
+@inherits LocalizedComponent
 @attribute [Authorize]
 
-<h3>Lobby</h3>
+<div class="page-heading">
+    <h1>@Text["Lobby"]</h1>
+    <a class="btn" href="/decks">@Text["Build Decks"]</a>
+</div>
 
-<div class="lobby-actions" style="display:flex; flex-direction:column; gap:16px; max-width:320px;">
-    <form method="post" action="/lobby/create">
-        <FormToken />
-        <button type="submit" class="btn">Create Battle</button>
-    </form>
+@if (Error is "join" or "create")
+{
+    <p class="notice error" role="alert">@Text[Error == "join" ? "Battle is unavailable or full." : "Battle could not be created."]</p>
+}
 
-    <form method="post" action="/lobby/join">
-        <FormToken />
-        <input name="code" placeholder="Battle code" value="@battleCode" />
-        <button type="submit" class="btn">Join Battle</button>
-    </form>
+<div class="lobby-actions">
+    <section class="panel lobby-card">
+        <h2>@Text["Create a battle"]</h2>
+        <p class="muted">@Text["Share the battle code with the player you want to invite."]</p>
+        <form method="post" action="/lobby/create">
+            <FormToken />
+            <input type="hidden" name="lobbyFeedback" value="1" />
+            <button type="submit" class="btn primary">@Text["Create Battle"]</button>
+        </form>
+    </section>
 
-    <a class="btn" href="/decks">Build Decks</a>
+    <section class="panel lobby-card">
+        <h2>@Text["Join a battle"]</h2>
+        <form method="post" action="/lobby/join" class="form-stack">
+            <FormToken />
+            <input type="hidden" name="lobbyFeedback" value="1" />
+            <label for="battle-code">@Text["Battle code"]</label>
+            <input id="battle-code" name="code" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+            <button type="submit" class="btn">@Text["Join Battle"]</button>
+        </form>
+    </section>
 </div>
 
 @code {
-    private string battleCode = "";
+    [SupplyParameterFromQuery] public string? Error { get; set; }
 }

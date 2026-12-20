@@ -1,99 +1,181 @@
-<div class="player @(Own ? "player-bottom" : "player-top")">
+@inherits LocalizedComponent
+
+<section class="player @(Own ? "player-bottom" : "player-top")" aria-label="@Text[Own ? "Your field" : "Opponent field"]">
     <div class="player-info @(Own ? "me" : "opp")">
-        <strong>@Player.Name</strong> · LP: <span data-life="@Player.Seat">@Player.Life</span>
-        @if (Player.Presence == DuelPresence.Reconnecting) { <span> · Reconnecting</span> }
-        else if (!Player.Online) { <span> · Disconnected</span> }
-        @if (Own)
+        <div class="player-label">
+            <strong>@Player.Name</strong>
+            <span class="life">@Text["LP"] <b data-life="@Player.Seat">@Player.Life</b></span>
+            @if (Player.Presence == DuelPresence.Reconnecting) { <span class="presence-label">@Text["Reconnecting"]</span> }
+            else if (!Player.Online) { <span class="presence-label">@Text["Disconnected"]</span> }
+        </div>
+        <div class="life-control">
+            <input aria-label="@Text["Life point amount for {0}", Player.Name]" type="number" min="1" step="1"
+                   inputmode="numeric" @bind="lifeAmount" @bind:event="oninput" />
+            <button type="button" class="btn compact" data-life-add aria-label="@Text["Add life points to {0}", Player.Name]"
+                    disabled="@(Busy || !CanAddLife)" @onclick="() => ChangeLife(true)">+</button>
+            <button type="button" class="btn compact" data-life-subtract aria-label="@Text["Subtract life points from {0}", Player.Name]"
+                    disabled="@(Busy || !CanSubtractLife)" @onclick="() => ChangeLife(false)">−</button>
+        </div>
+        <div class="banished-zone" data-duel-target="@Target(ZoneType.Banished)">
+            <button type="button" class="btn compact @(Allows(ZoneType.Banished) ? "direct-target" : null)" disabled="@(Busy && Allows(ZoneType.Banished))"
+                    aria-label="@Text[Allows(ZoneType.Banished) ? "Move to banished zone of {0}" : "Banished cards of {0} ({1})", Player.Name, Player.Banished.Length]"
+                    @onclick="() => VisitZone.InvokeAsync((Player.Seat, ZoneType.Banished))">@Text["Banished ({0})", Player.Banished.Length]</button>
+        </div>
+        @if (!Own)
         {
-            <input aria-label="Life point change" type="number" @bind="delta" />
-            <button class="btn" disabled="@Busy" @onclick="() => Action.InvokeAsync(new(DuelAction.Life, Target: Player.Seat, Delta: delta))">Apply</button>
+            <div class="opponent-hand" data-duel-target="@Target(ZoneType.Hand)">
+                <span class="sr-only">@Text["Opponent Hand"]</span>
+                <button class="btn compact" @onclick="() => OpenZone.InvokeAsync((Player.Seat, ZoneType.Hand))">@Text["Inspect hand ({0})", Player.Hand.Length]</button>
+                @* Retain actionable backs for the instances visible in the opponent's projection. *@
+                @if (Player.Hand.Length != 0)
+                {
+                    <div class="opponent-hand-cards" aria-label="@Text["Opponent Hand"]">
+                        @foreach (var card in Player.Hand)
+                        {
+                            @HandCard(card, true)
+                        }
+                    </div>
+                }
+            </div>
         }
     </div>
 
-    @if (!Own) { @Hand }
     @foreach (var zone in Own ? OwnRows : OpponentRows)
     {
-        var cards = zone == ZoneType.FieldMonster ? Player.Monsters : Player.Spells;
-        <div class="row">
-            @if (zone == ZoneType.FieldMonster)
+        var monsters = zone == ZoneType.FieldMonster;
+        var label = Text[monsters ? "Monsters" : "Spells & traps"];
+        var cards = monsters ? Player.Monsters : Player.Spells;
+        <div class="row" role="group" aria-label="@label">
+            @if (monsters)
             {
-                <div class="field-magic">@FieldSlot(Player.Field, ZoneType.FieldMagic, 0)</div>
-            }
-            @for (var i = 0; i < cards.Length; i++)
-            {
-                <div class="slot @(zone == ZoneType.FieldMonster ? "monster" : "spelltrap")">
-                    @FieldSlot(cards[i], zone, i)
-                </div>
-            }
-            @if (zone == ZoneType.FieldMonster)
-            {
-                <div class="graveyard">
-                    <button class="btn" @onclick="() => OpenZone.InvokeAsync((Player.Seat, ZoneType.Graveyard))">GY (@Player.Graveyard.Length)</button>
+                <div class="field-magic" data-duel-target="@Target(ZoneType.FieldMagic)" data-duel-unavailable="@(Player.Field is null ? "false" : "true")">
+                    @FieldSlot(Player.Field, ZoneType.FieldMagic, 0, Text["Field"], Text["Field"])
                 </div>
             }
             else
             {
-                <div class="deck">
-                    <button class="btn" @onclick="() => OpenZone.InvokeAsync((Player.Seat, ZoneType.Deck))">Deck (@Player.Deck.Length)</button>
-                    @if (Own)
-                    {
-                        <button class="btn" disabled="@Busy" @onclick="() => Action.InvokeAsync(new(DuelAction.Draw, Target: Player.Seat))">Draw 1</button>
-                        <button class="btn" disabled="@Busy" @onclick="() => Action.InvokeAsync(new(DuelAction.Shuffle, Target: Player.Seat))">Shuffle</button>
-                    }
+                <div class="row-label" aria-hidden="true"><span>@label</span></div>
+            }
+            @for (var i = 0; i < cards.Length; i++)
+            {
+                <div class="slot @(monsters ? "monster" : "spelltrap")" data-duel-target="@Target(zone, i)"
+                     data-duel-unavailable="@(cards[i] is null ? "false" : "true")">
+                    @FieldSlot(cards[i], zone, i, label, Text[monsters ? "M{0}" : "S{0}", i + 1])
+                </div>
+            }
+            @if (monsters)
+            {
+                <div class="graveyard" data-duel-target="@Target(ZoneType.Graveyard)">
+                    <button class="zone-button @(Allows(ZoneType.Graveyard) ? "direct-target" : null)"
+                            aria-label="@Text[Allows(ZoneType.Graveyard) ? "Move to graveyard of {0}" : "Graveyard ({0})", Allows(ZoneType.Graveyard) ? (object)Player.Name : Player.Graveyard.Length]"
+                            @onclick="() => VisitZone.InvokeAsync((Player.Seat, ZoneType.Graveyard))">@Text["GY ({0})", Player.Graveyard.Length]</button>
+                </div>
+            }
+            else
+            {
+                <div class="deck" data-duel-target="@Target(ZoneType.Deck)">
+                    <button class="zone-button @(Allows(ZoneType.Deck) ? "direct-target" : null)"
+                            aria-label="@Text[Allows(ZoneType.Deck) ? "Move to deck of {0}" : "Deck ({0})", Allows(ZoneType.Deck) ? (object)Player.Name : Player.Deck.Length]"
+                            @onclick="() => VisitZone.InvokeAsync((Player.Seat, ZoneType.Deck))">@Text["Deck ({0})", Player.Deck.Length]</button>
                 </div>
             }
         </div>
     }
-    @if (Own) { @Hand }
-</div>
+
+    @if (Own)
+    {
+        <section class="hand" aria-label="@Text["Your Hand"]" data-duel-target="@Target(ZoneType.Hand)">
+            <div class="hand-header">
+                <h3>@Text["Your Hand"] <span class="count">@Player.Hand.Length</span></h3>
+                <div class="actions">
+                    @if (Allows(ZoneType.Hand) && (Selected?.Zone != ZoneType.Hand || Selected?.Seat != Player.Seat))
+                    {
+                        <button class="btn compact direct-target" disabled="@Busy"
+                                @onclick="() => VisitZone.InvokeAsync((Player.Seat, ZoneType.Hand))">@Text["Move to my hand"]</button>
+                    }
+                    <button class="btn compact primary" disabled="@Busy" @onclick="() => Action.InvokeAsync(new(DuelAction.Draw, Target: Player.Seat))">@Text["Draw 1"]</button>
+                    <label class="duel-quantity"><span class="sr-only">@Text["Number of cards"]</span>
+                        <input type="number" min="1" step="1" inputmode="numeric" @bind="drawAmount" />
+                    </label>
+                    <button class="btn compact" disabled="@(Busy || drawAmount < 1)"
+                            @onclick="() => Action.InvokeAsync(new(DuelAction.Draw, Target: Player.Seat, Quantity: drawAmount))">@Text["Draw cards"]</button>
+                    <button class="btn compact" disabled="@Busy" @onclick="() => Action.InvokeAsync(new(DuelAction.Shuffle, Target: Player.Seat))">@Text["Shuffle"]</button>
+                </div>
+            </div>
+            @if (Player.Hand.Length != 0)
+            {
+                <div class="hand-cards" tabindex="0" aria-label="@Text["Cards in hand"]">
+                    @foreach (var card in Player.Hand)
+                    {
+                        @HandCard(card, false)
+                    }
+                </div>
+            }
+        </section>
+    }
+</section>
 
 @code {
     private static readonly ZoneType[] OwnRows = [ZoneType.FieldMonster, ZoneType.FieldSpellTrap];
     private static readonly ZoneType[] OpponentRows = [ZoneType.FieldSpellTrap, ZoneType.FieldMonster];
     private const string CardBack = "/img/card-back.jpg";
-    private int delta;
+    private long? lifeAmount;
+    private int drawAmount = 2;
+    private bool CanAddLife => lifeAmount is > 0 and <= int.MaxValue;
+    private bool CanSubtractLife => lifeAmount is > 0 and <= -(long)int.MinValue;
+
+    private Task ChangeLife(bool add)
+    {
+        if (Busy || lifeAmount is not { } amount || !(add ? CanAddLife : CanSubtractLife)) return Task.CompletedTask;
+        return Action.InvokeAsync(new(DuelAction.Life, Target: Player.Seat, Delta: (int)(add ? amount : -amount)));
+    }
 
     [Parameter, EditorRequired] public DuelPlayerView Player { get; set; } = default!;
     [Parameter] public bool Own { get; set; }
-    [Parameter] public bool Placing { get; set; }
+    [Parameter, EditorRequired] public Func<(int Seat, ZoneType Zone), bool> TargetAllowed { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<(int Seat, ZoneType Zone), string> MovementTargets { get; set; } = default!;
     [Parameter] public bool Busy { get; set; }
     [Parameter] public EventCallback<DuelCommand> Action { get; set; }
     [Parameter] public EventCallback<(int Seat, ZoneType Zone)> OpenZone { get; set; }
+    [Parameter] public EventCallback<(int Seat, ZoneType Zone)> VisitZone { get; set; }
     [Parameter] public EventCallback<(int Seat, ZoneType Zone, Guid Reference)> OpenCard { get; set; }
     [Parameter] public EventCallback<(int Seat, ZoneType Zone, int Slot)> Place { get; set; }
+    [Parameter] public (int Seat, ZoneType Zone, Guid Reference)? Selected { get; set; }
+    [Parameter] public (int Seat, ZoneType Zone)? GroupSource { get; set; }
+    [Parameter] public IReadOnlyCollection<Guid> Group { get; set; } = [];
 
-    private RenderFragment Hand => @<div class="hand">
-        <h5>@(Own ? "Your Hand" : "Opponent Hand")</h5>
-        @if (!Own)
-        {
-            <button class="btn" @onclick="() => OpenZone.InvokeAsync((Player.Seat, ZoneType.Hand))">Inspect hand (@Player.Hand.Length)</button>
-        }
-        <div class="hand-cards">
-            @foreach (var card in Player.Hand)
-            {
-                <button class="card-btn" @onclick="() => OpenCard.InvokeAsync((Player.Seat, ZoneType.Hand, card.Reference))">
-                    <img class="card-img" src="@Image(card)" alt="@(card.Details?.Name ?? "Hidden card")" />
-                </button>
-            }
-        </div>
-    </div>;
+    private RenderFragment HandCard(DuelCardView card, bool opponent) => @<button @key="card.Reference" class="card-btn"
+                 data-duel-card="@CardKey(ZoneType.Hand, card)" data-duel-moves="@MovementTargets((Player.Seat, ZoneType.Hand))" aria-pressed="@IsSelected(ZoneType.Hand, card)"
+                 @onclick="() => OpenCard.InvokeAsync((Player.Seat, ZoneType.Hand, card.Reference))">
+        <img class="card-img" src="@Image(card)" alt="@(card.Details?.Name ?? Text["Hidden card"])" width="44" height="62"
+             loading="@(opponent ? "lazy" : "eager")" />
+    </button>;
 
-    private RenderFragment FieldSlot(DuelCardView? card, ZoneType zone, int slot) => @<text>
+    private RenderFragment FieldSlot(DuelCardView? card, ZoneType zone, int slot, string label, string marker) => @<text>
         @if (card is not null)
         {
-            <button class="card-btn" @onclick="() => OpenCard.InvokeAsync((Player.Seat, zone, card.Reference))">
-                <img class="slot-img @(card.Defense ? "defense" : "")" src="@(card.FaceDown ? CardBack : Image(card))" alt="@(card.Details?.Name ?? "Face-down card")" />
+            <button class="card-btn field-card" data-duel-card="@CardKey(zone, card)" data-duel-moves="@MovementTargets((Player.Seat, zone))" aria-pressed="@IsSelected(zone, card)"
+                    @onclick="() => OpenCard.InvokeAsync((Player.Seat, zone, card.Reference))">
+                <img class="slot-img @(card.Defense ? "defense" : "")" src="@(card.FaceDown ? CardBack : Image(card))"
+                     alt="@(card.Details?.Name ?? Text["Face-down card"])" width="48" height="67" />
             </button>
         }
-        else if (Placing)
+        else if (Allows(zone))
         {
-            <button class="btn" disabled="@Busy" @onclick="() => Place.InvokeAsync((Player.Seat, zone, slot))">Place @(slot + 1)</button>
+            <button class="place-slot" data-duel-place aria-label="@Text["{0} · {1} · Place {2}", Player.Name, label, slot + 1]"
+                    disabled="@Busy" @onclick="() => Place.InvokeAsync((Player.Seat, zone, slot))">@Text["Place {0}", slot + 1]</button>
         }
-        else if (zone == ZoneType.FieldMagic)
+        else
         {
-            <span>Field</span>
+            <span class="slot-marker" aria-hidden="true">@marker</span>
         }
     </text>;
 
     private static string Image(DuelCardView card) => !string.IsNullOrWhiteSpace(card.Details?.ImageUrl) ? card.Details.ImageUrl : CardBack;
+    private bool Allows(ZoneType zone) => TargetAllowed((Player.Seat, zone));
+    private string Target(ZoneType zone, int slot = 0) => $"{Player.Seat}:{(int)zone}:{slot}";
+    private string CardKey(ZoneType zone, DuelCardView card) => $"{Player.Seat}:{(int)zone}:{card.Reference}";
+    private string IsSelected(ZoneType zone, DuelCardView card) =>
+        Selected == (Player.Seat, zone, card.Reference) || (GroupSource == (Player.Seat, zone) && Group.Contains(card.Reference))
+            ? "true" : "false";
 }

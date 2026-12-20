@@ -25,7 +25,7 @@ public class DuelPermissionsTests
     }
 
     [Fact]
-    public async Task GeneralPermissionsAreIndependentAndCanBeRevokedWithoutGivingAccessToLife()
+    public async Task GeneralPermissionsCanBeRevokedIndependentlyOfLifeChanges()
     {
         await using var duel = new DuelFixture();
         await duel.Initialize();
@@ -40,17 +40,20 @@ public class DuelPermissionsTests
         Assert.All(permission.Opponent.Deck, card => Assert.Null(card.Details));
 
         Assert.Equal(DuelStatus.Applied, (await duel.A.Act(new(DuelAction.Draw, Target: secondSeat))).Status);
-        Assert.Single((await duel.B.Sync()).Self.Hand);
+        Assert.Single((await duel.A.Sync()).Self.Hand);
+        Assert.Empty((await duel.B.Sync()).Self.Hand);
         var firstSeat = permission.Self.Seat;
         Assert.Equal(DuelStatus.Pending, (await duel.B.Act(new(DuelAction.Draw, Target: firstSeat))).Status);
-        Assert.Empty((await duel.A.Sync()).Self.Hand);
+        Assert.Single((await duel.A.Sync()).Self.Hand);
+        Assert.Empty((await duel.B.Sync()).Self.Hand);
 
-        Assert.Equal(DuelStatus.Rejected, (await duel.A.Act(new(DuelAction.Life, Target: secondSeat, Delta: -100))).Status);
-        Assert.Equal(8000, (await duel.B.Sync()).Self.Life);
+        Assert.Equal(DuelStatus.Applied, (await duel.A.Act(new(DuelAction.Life, Target: secondSeat, Delta: -100))).Status);
+        Assert.Equal(7900, (await duel.B.Sync()).Self.Life);
         Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.SetPermission, Enabled: false))).Status);
         Assert.False((await duel.A.Sync()).Opponent!.AllowOpponent);
         Assert.Equal(DuelStatus.Pending, (await duel.A.Act(new(DuelAction.Draw, Target: secondSeat))).Status);
-        Assert.Single((await duel.B.Sync()).Self.Hand);
+        Assert.Single((await duel.A.Sync()).Self.Hand);
+        Assert.Empty((await duel.B.Sync()).Self.Hand);
     }
 
     [Fact]
@@ -73,7 +76,8 @@ public class DuelPermissionsTests
         Assert.Single(results, item => item.Status == DuelStatus.OutOfSequence);
         Assert.Equal(DuelStatus.Rejected, (await duel.B.Act(approve)).Status);
         var current = await duel.B.Sync();
-        Assert.Single(current.Self.Hand);
+        Assert.Empty(current.Self.Hand);
+        Assert.Single((await duel.A.Sync()).Self.Hand);
         Assert.Single(current.Log, entry => entry.Message.Contains("Completed action to draw", StringComparison.Ordinal));
         Assert.Single(current.Log, entry => entry.Message.StartsWith("Requested permission", StringComparison.Ordinal));
     }
@@ -115,7 +119,7 @@ public class DuelPermissionsTests
         Assert.Equal(DuelStatus.Applied, (await duel.A.Act(new(DuelAction.Draw))).Status);
         Assert.Equal(DuelStatus.Applied, (await duel.A.Act(new(DuelAction.Draw))).Status);
         var cards = (await duel.A.Sync()).Self.Hand;
-        var first = new DuelCommand(DuelAction.Move, Reference: cards[0].Reference, Zone: ZoneType.FieldMonster, Enabled: true);
+        var first = new DuelCommand(DuelAction.Move, Reference: cards[0].Reference, Zone: ZoneType.FieldMonster, Enabled: true, Defense: true);
         Assert.Equal(DuelStatus.Applied, (await duel.A.Act(first)).Status);
         var second = first with { Reference = cards[1].Reference };
         Assert.Equal(DuelStatus.Rejected, (await duel.A.Act(second)).Status);

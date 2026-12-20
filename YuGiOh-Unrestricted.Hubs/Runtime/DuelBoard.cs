@@ -32,12 +32,13 @@ internal sealed class DuelCard(Guid catalogId, int originSeat, CardDetails detai
     public void SetReferences(DuelReferences references) => _references = references;
 
     public static DuelCard FromCatalog(Card card, int originSeat) => new(card.Id, originSeat, new CardDetails(
-        card.Name, card.Description, card.ImageUrl, card.Attack, card.Defense, card.Level));
+        card.Name, card.Description, card.ImageUrl, card.Attack, card.Defense, card.Level) { Type = card.Type });
 
     public bool IsPublic(ZoneType zone) => zone switch
     {
         ZoneType.Deck => false,
         ZoneType.Hand => Revealed,
+        ZoneType.Banished => true,
         _ => !FaceDown && Revealed
     };
 
@@ -87,7 +88,7 @@ internal sealed class DuelZone(ZoneType type)
         else destination._cards.Insert(insertion, card);
         if (sameZone && !field) card.SetReferences(references);
         else card.SetState(destination.Type == ZoneType.Deck || (field && faceDown), field && defense,
-            destination.Type == ZoneType.Graveyard || (field && !faceDown), references);
+            destination.Type is ZoneType.Graveyard or ZoneType.Banished || (field && !faceDown), references);
         Revision++;
         if (!sameZone) destination.Revision++;
         return true;
@@ -97,6 +98,41 @@ internal sealed class DuelZone(ZoneType type)
     {
         _cards = cards;
         Revision++;
+    }
+
+    public bool TryMoveGroupTo(DuelCard[] cards, DuelZone destination, DeckPosition position)
+    {
+        var group = cards.ToHashSet();
+        var sameZone = this == destination;
+        if (cards.Length < 2 || group.Count != cards.Length || DuelZones.IsField(destination.Type) ||
+            !Enum.IsDefined(position) || cards.Any(card => !_cards.Contains(card)) ||
+            (!sameZone && destination._cards.Any(card => card is not null && group.Contains(card)))) return false;
+
+        // Prepare both new orders and references before changing the board.
+        var origin = DuelZones.IsField(Type)
+            ? _cards.Select(card => card is not null && group.Contains(card) ? null : card).ToList()
+            : _cards.Where(card => card is null || !group.Contains(card)).ToList();
+        var target = sameZone ? origin : new List<DuelCard?>(destination._cards);
+        var insertion = destination.Type == ZoneType.Deck ? position switch
+        {
+            DeckPosition.Top => 0,
+            DeckPosition.Middle => target.Count / 2,
+            _ => target.Count
+        } : target.Count;
+        target.InsertRange(insertion, cards);
+        var references = cards.Select(_ => DuelReferences.Create()).ToArray();
+
+        _cards = origin;
+        destination._cards = target;
+        for (var i = 0; i < cards.Length; i++)
+        {
+            if (sameZone) cards[i].SetReferences(references[i]);
+            else cards[i].SetState(destination.Type == ZoneType.Deck, false,
+                destination.Type is ZoneType.Graveyard or ZoneType.Banished, references[i]);
+        }
+        Revision++;
+        if (!sameZone) destination.Revision++;
+        return true;
     }
 
     public ShufflePlan PrepareShuffle(Random random)
@@ -153,12 +189,16 @@ internal sealed class DuelSeat(int number, Guid userId, string name)
         [ZoneType.Graveyard] = new(ZoneType.Graveyard),
         [ZoneType.FieldMonster] = new(ZoneType.FieldMonster),
         [ZoneType.FieldSpellTrap] = new(ZoneType.FieldSpellTrap),
-        [ZoneType.FieldMagic] = new(ZoneType.FieldMagic)
+        [ZoneType.FieldMagic] = new(ZoneType.FieldMagic),
+        [ZoneType.Banished] = new(ZoneType.Banished)
     };
 
     public DuelPlayerView Project(bool owner) => new(Number, Name, Connection is not null, Life, Ready, AllowOpponent,
         Zones[ZoneType.Hand].ProjectCards(owner), Zones[ZoneType.Deck].ProjectCards(owner),
         Zones[ZoneType.Graveyard].ProjectCards(owner), Zones[ZoneType.FieldMonster].ProjectSlots(owner),
         Zones[ZoneType.FieldSpellTrap].ProjectSlots(owner), Zones[ZoneType.FieldMagic].ProjectSlots(owner)[0],
-        Connection is not null ? DuelPresence.Connected : ReconnectUntil is not null ? DuelPresence.Reconnecting : DuelPresence.Disconnected);
+        Connection is not null ? DuelPresence.Connected : ReconnectUntil is not null ? DuelPresence.Reconnecting : DuelPresence.Disconnected)
+    {
+        Banished = Zones[ZoneType.Banished].ProjectCards(owner)
+    };
 }

@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using YuGiOh_Unrestricted.Core.Models.Enums;
+
 namespace YuGiOh_Unrestricted.Core.Models;
 
 public enum DuelAction
@@ -18,14 +21,38 @@ public sealed record DuelCommand(
 public sealed record DuelResult(DuelStatus Status, long NextSequence, string Message);
 public sealed record DuelReceipt(long Sequence, DuelStatus Status, string Message);
 
-public sealed record CardDetails(string Name, string Description, string ImageUrl, int? Attack, int? Defense, int? Level);
+public sealed record CardDetails(string Name, string Description, string ImageUrl, int? Attack, int? Defense, int? Level)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ECardType? Type { get; init; }
+}
 public sealed record DuelCardView(Guid Reference, bool FaceDown, bool Defense, bool Published, CardDetails? Details);
 public sealed record DuelPlayerView(int Seat, string Name, bool Online, int Life, bool Ready, bool AllowOpponent,
     DuelCardView[] Hand, DuelCardView[] Deck, DuelCardView[] Graveyard, DuelCardView?[] Monsters,
-    DuelCardView?[] Spells, DuelCardView? Field, DuelPresence Presence = DuelPresence.Disconnected);
-public sealed record PermissionView(Guid Id, int RequestedBy, int Affected, DuelAction Action, string Summary, PermissionStatus Status);
-public sealed record SharedView(Guid Id, int RequestedBy, int Affected, string Summary, CardDetails[]? Cards);
-public sealed record DuelLogEntry(long Number, DateTimeOffset Time, int Seat, string Name, string Message);
+    DuelCardView?[] Spells, DuelCardView? Field, DuelPresence Presence = DuelPresence.Disconnected)
+{
+    public DuelCardView[] Banished { get; init; } = [];
+}
+public sealed record PermissionView(Guid Id, int RequestedBy, int Affected, DuelAction Action, string Summary, PermissionStatus Status)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DuelSummaryText? SummaryText { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string?[]? SelectedCardNames { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DuelPlacement? Placement { get; init; }
+}
+public sealed record DuelPlacement(int Slot, bool FaceDown, bool Defense, DeckPosition DeckPosition);
+public sealed record SharedView(Guid Id, int RequestedBy, int Affected, string Summary, CardDetails[]? Cards)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DuelSummaryText? SummaryText { get; init; }
+}
+public sealed record DuelLogEntry(long Number, DateTimeOffset Time, int Seat, string Name, string Message)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DuelLogText? Text { get; init; }
+}
 public sealed record DuelLogRange(string Code, long Generation, long Through, DuelLogEntry[] Entries);
 public sealed record DuelView(string Code, long Revision, long NextSequence, bool Started, bool Finished,
     DuelPlayerView Self, DuelPlayerView? Opponent, string Coin, int? Dice,

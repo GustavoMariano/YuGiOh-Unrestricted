@@ -1,4 +1,5 @@
 @page "/import-cards"
+@inherits LocalizedComponent
 @attribute [Authorize(Policy = "CatalogOperator")]
 @inject IAuthorizationService Authorization
 @inject AuthenticationStateProvider Authentication
@@ -7,51 +8,61 @@
 @using Microsoft.AspNetCore.Components.Forms
 @inject ICardService Cards
 
-<h3>Import Cards</h3>
+<section class="panel route-message">
+    <h1>@Text["Import Cards"]</h1>
+    <p id="import-format" class="muted">@Text["Choose NewCards.json, up to 10 MB, with cards in the data array."]</p>
 
-<EditForm Model="@model" OnValidSubmit="@ImportCardsAsync">
-    <DataAnnotationsValidator />
-    <div class="import-container" style="display:flex; gap:12px; align-items:center;">
-        <InputFile OnChange="OnFileSelected" />
-        <button type="submit">Import</button>
-    </div>
-    <ValidationSummary />
-</EditForm>
-
-<p>@status</p>
+    <form class="actions import-form" @onsubmit="ImportCardsAsync" @onsubmit:preventDefault>
+        <label class="btn file-picker">
+            @Text["Choose file"]
+            <InputFile OnChange="OnFileSelected" disabled="@importing" aria-describedby="import-format" />
+        </label>
+        <button type="submit" class="btn primary" disabled="@importing">@Text["Import"]</button>
+    </form>
+    <p class="notice @statusStyle" role="status">@Text[status, statusArgs]</p>
+</section>
 
 @code {
-    private ImportFormModel model = new();
     private IBrowserFile? selectedFile;
     private string status = "Waiting for file...";
+    private object?[] statusArgs = [];
+    private string? statusStyle;
+    private bool importing;
+
+    private void SetStatus(string message, string? style = null, params object?[] args)
+    {
+        status = message;
+        statusStyle = style;
+        statusArgs = args;
+    }
 
     private void OnFileSelected(InputFileChangeEventArgs e)
     {
         selectedFile = e.File;
-        model.FileName = selectedFile?.Name ?? string.Empty;
-        status = selectedFile is null ? "No file selected." : $"Selected file: {selectedFile.Name}";
+        SetStatus("Selected file: {0}", null, selectedFile.Name);
     }
 
     private async Task ImportCardsAsync()
     {
         var principal = (await Authentication.GetAuthenticationStateAsync()).User;
-        if (await Sessions.ValidateAsync(principal) is null || !(await Authorization.AuthorizeAsync(principal, "CatalogOperator")).Succeeded)
+        if (importing || await Sessions.ValidateAsync(principal) is null ||
+            !(await Authorization.AuthorizeAsync(principal, "CatalogOperator")).Succeeded || importing)
             return;
-
-        status = "Starting import...";
 
         if (selectedFile is null)
         {
-            status = "No file selected.";
+            SetStatus("No file selected.", "error");
             return;
         }
 
         if (!string.Equals(selectedFile.Name, "NewCards.json", StringComparison.Ordinal))
         {
-            status = "Invalid file name. Must be NewCards.json.";
+            SetStatus("Invalid file name. Must be NewCards.json.", "error");
             return;
         }
 
+        importing = true;
+        SetStatus("Starting import...");
         try
         {
             using var stream = selectedFile.OpenReadStream(10_000_000); // 10 MB
@@ -63,7 +74,7 @@
 
             if (root?.data is null || root.data.Count == 0)
             {
-                status = "No cards found in JSON.";
+                SetStatus("No cards found in JSON.", "error");
                 return;
             }
 
@@ -95,12 +106,13 @@
                 return;
 
             var added = await Cards.ImportAsync(additions);
-            status = $"Import complete. Added {added} new cards, skipped {additions.Count - added}.";
+            SetStatus("Import complete. Added {0} new cards, skipped {1}.", "success", added, additions.Count - added);
         }
         catch (Exception)
         {
-            status = "Import failed. Check the file and try again.";
+            SetStatus("Import failed. Check the file and try again.", "error");
         }
+        finally { importing = false; }
     }
 
     private YuGiOh_Unrestricted.Core.Models.Enums.ECardType MapType(string? type)
@@ -109,11 +121,6 @@
         if (type.Contains("Trap", StringComparison.OrdinalIgnoreCase)) return YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Trap;
         if (type.Contains("Spell", StringComparison.OrdinalIgnoreCase)) return YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Spell;
         return YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Monster;
-    }
-
-    private class ImportFormModel
-    {
-        public string? FileName { get; set; }
     }
 
     private class Root
