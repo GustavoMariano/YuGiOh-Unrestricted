@@ -30,6 +30,12 @@ public class DatabaseIntegrityTests
             """;
         var expected = await ReadAsync(model, domainSchema);
         Assert.Equal(expected.Select(NormalizeSql), (await ReadAsync(db, domainSchema)).Select(NormalizeSql));
+        // ALTER TABLE appends columns while EF's create script places them in model order.
+        foreach (var table in new[] { "Cards", "Users" })
+        {
+            var columns = $"SELECT name, type, [notnull], dflt_value, pk FROM pragma_table_info('{table}') ORDER BY name";
+            Assert.Equal(await ReadAsync(model, columns), await ReadAsync(db, columns));
+        }
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync(Stop));
         await CheckPragmas(db);
@@ -48,7 +54,7 @@ public class DatabaseIntegrityTests
         Assert.Equal(before, await RowsWithoutSeat(db));
         Assert.Equal(["First|1", "Second|2"], await ReadAsync(db, "SELECT Nickname, Seat FROM MatchPlayers ORDER BY Seat"));
         Assert.Empty(await ReadAsync(db, "SELECT name FROM pragma_table_info('Cards') WHERE dflt_value IS NOT NULL"));
-        Assert.Empty(await ReadAsync(db, "SELECT name FROM pragma_table_info('Users') WHERE dflt_value IS NOT NULL"));
+        Assert.Equal(["IsAdmin|0"], await ReadAsync(db, "SELECT name, dflt_value FROM pragma_table_info('Users') WHERE dflt_value IS NOT NULL"));
         await CheckPragmas(db);
 
         await db.GetService<IMigrator>().MigrateAsync(PreviousMigration, Stop);
@@ -201,7 +207,10 @@ public class DatabaseIntegrityTests
         var rows = new List<string>();
         foreach (var table in new[] { "Cards", "Decks", "DeckCards", "Matches", "MatchPlayers", "Users", "UserSessions" })
         {
-            var columns = (await ReadAsync(db, $"SELECT name FROM pragma_table_info('{table}') WHERE name NOT IN ('Seat', 'RuntimeStatus') ORDER BY name"));
+            var columns = await ReadAsync(db, $"""
+                SELECT name FROM pragma_table_info('{table}')
+                WHERE name NOT IN ('Seat', 'RuntimeStatus', 'Race', 'Attribute', 'IsAdmin') ORDER BY name
+                """);
             rows.Add(table);
             rows.AddRange(await ReadAsync(db, $"SELECT {string.Join(", ", columns.Select(column => $"\"{column}\""))} FROM {table} ORDER BY Id"));
         }
@@ -219,5 +228,13 @@ public class DatabaseIntegrityTests
         return result;
     }
 
-    private static string NormalizeSql(string sql) => Regex.Replace(sql, @"\s+", " ");
+    private static string NormalizeSql(string sql)
+    {
+        var normalized = Regex.Replace(sql, @"\s+", " ");
+        if (normalized.StartsWith("Cards|", StringComparison.Ordinal))
+            return Regex.Replace(normalized, ", ?\"(?:Race|Attribute)\" TEXT NULL", "");
+        if (normalized.StartsWith("Users|", StringComparison.Ordinal))
+            return Regex.Replace(normalized, ", ?\"IsAdmin\" INTEGER NOT NULL DEFAULT 0", "");
+        return normalized;
+    }
 }

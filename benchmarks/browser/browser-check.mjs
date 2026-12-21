@@ -4,6 +4,8 @@ import { changeLife, localizedDuel } from "./localized-duel.mjs";
 import { catalogEdits, followPublicLog } from "./usability-check.mjs";
 import { duelInteractions } from "./duel-interactions-check.mjs";
 import { randomDeckAndBanished } from "./random-deck-banished-check.mjs";
+import { catalogAdministration, selectCatalogFile, importCounts } from "./catalog-admin-check.mjs";
+import { manageDecks } from "./deck-management-check.mjs";
 const [tmp,out]=process.argv.slice(2);
 const base=process.env.YGO_BROWSER_BASE, delay=ms=>new Promise(r=>setTimeout(r,ms));
 const browserInfo=await (await fetch(process.env.YGO_BROWSER_DEBUG+"/json/version")).json();
@@ -77,7 +79,9 @@ async function browser(width,height,existing,origin=base){
 
 const a=await browser(1366,768,undefined,process.env.YGO_BROWSER_A), b=await browser(1366,768,undefined,process.env.YGO_BROWSER_B), c=await browser(1366,768), mobile=await browser(390,844);
 const operator=JSON.parse(await fs.readFile(tmp+"/browser-operator.json","utf8"));
-const fixturePrefix=JSON.stringify({data:[{id:9900101,name:"Synthetic Test Card",type:"Normal Monster",desc:"Synthetic audit text.",atk:100,def:0,level:1,card_images:[{id:9900101,image_url:"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"}]}]} ); await fs.writeFile(tmp+"/NewCards.json",JSON.stringify({data:Array(2).fill(JSON.parse(fixturePrefix).data[0])}));
+const fixture={id:9900101,name:"Synthetic Test Card",type:"Normal Monster",desc:"Synthetic audit text.",atk:100,def:0,level:1,
+  card_images:[{id:9900101,image_url:base+"/img/card-back.jpg"}]};
+await fs.writeFile(tmp+"/catalog-regression.json",JSON.stringify({data:[fixture,fixture]}));
 const includesIn=(ui,selector,x)=>ui.until("document.querySelector("+JSON.stringify(selector)+")?.innerText.includes("+JSON.stringify(x)+")",x);
 const clickIn=async(ui,selector)=>{const ref="document.querySelector("+JSON.stringify(selector)+")";await ui.until(ref+" && !"+ref+".disabled",selector);await ui.ev(ref+".click()");};
 const count=(ui,selector,n)=>ui.until("document.querySelectorAll("+JSON.stringify(selector)+").length==="+n,selector+" = "+n);
@@ -123,6 +127,23 @@ async function searchCatalog(ui, term) {
   await ui.ev("(() => {const form=document.querySelector('.catalog-search');form.elements.q.value="+
     JSON.stringify(term)+";form.requestSubmit();})()");
 }
+if(process.env.YGO_BROWSER_DECKS==="1"){
+  await check("deck_deletion_filters_sorting_and_mobile_details",async()=>{
+    await login(a,operator.nickname,operator.password,false);
+    await manageDecks(a,tmp+"/browser.sqlite");
+  });
+  await finish();
+  process.exit(checks.some(check=>check.result!=="ok") ? 1 : 0);
+}
+if(process.env.YGO_BROWSER_CATALOG==="1"){
+  await check("catalog_admin_file_paste_update_and_real_json",async()=>{
+    await login(a,operator.nickname,operator.password,false);
+    await login(b,"CatalogVisitor",guestPassword,true);
+    await catalogAdministration(a,b,tmp,base,process.env.YGO_REAL_CATALOG);
+  });
+  await finish();
+  process.exit(checks.some(check=>check.result!=="ok") ? 1 : 0);
+}
 if(process.env.YGO_BROWSER_BANISHED==="1"){
   await check("random_deck_and_banished_zone",async()=>randomDeckAndBanished(a,b,tmp+"/browser.sqlite",login));
   await finish();
@@ -153,11 +174,10 @@ await check("home_and_login",async()=>{
   if(evidence) await a.shot("lobby-en");
 });
 await check("catalog_operator_import",async()=>{
-  await a.go("/import-cards","Waiting for file...");await delay(600);
-  const {root}=await a.api("DOM.getDocument",{depth:1});
-  const {nodeId}=await a.api("DOM.querySelector",{nodeId:root.nodeId,selector:"input[type=file]"});
-  await a.api("DOM.setFileInputFiles",{nodeId,files:[tmp+"/NewCards.json"]});
-  await a.includes("Selected file");await a.click("Import");await a.includes("Import complete. Added 1 new cards, skipped 1.");await a.click("Import");await a.includes("Import complete. Added 0 new cards, skipped 2.");
+  await a.go("/import-cards","Waiting for file...");
+  await selectCatalogFile(a,tmp+"/catalog-regression.json");
+  await a.click("Import file");await importCounts(a,{inserted:1,duplicates:1});
+  await a.click("Import file");await importCounts(a,{inserted:0,unchanged:1,duplicates:1});
   if(evidence) await a.shot("import-en");
 });
 await check("decks_and_second_account",async()=>{

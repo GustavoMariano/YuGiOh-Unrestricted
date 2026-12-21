@@ -26,6 +26,9 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
                     b.Property<int?>("Attack")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Attribute")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("CardId")
                         .HasColumnType("INTEGER");
 
@@ -45,6 +48,9 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Race")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Type")
@@ -188,6 +194,11 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
                     b.Property<Guid>("CredentialVersion")
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsAdmin")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Nickname")
                         .IsRequired()

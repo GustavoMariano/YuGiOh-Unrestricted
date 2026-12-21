@@ -157,6 +157,15 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
         await transaction.CommitAsync();
     }
 
+    public async Task DeleteDeckAsync(Guid userId, Guid deckId, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        // SQLite cascades this single delete to the composition rows.
+        var removed = await db.Decks.Where(deck => deck.Id == deckId && deck.UserId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+        if (removed == 0) throw new DeckUnavailableException();
+    }
+
     private static async Task<Deck> LoadOwnedCompositionAsync(GameDbContext db, Guid userId, Guid deckId) =>
         await db.Decks.Include(deck => deck.Cards).SingleOrDefaultAsync(deck => deck.Id == deckId && deck.UserId == userId)
         ?? throw new DeckUnavailableException();

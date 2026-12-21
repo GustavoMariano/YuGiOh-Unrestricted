@@ -1,5 +1,10 @@
 (() => {
     let cardTrigger;
+    document.addEventListener("change", event => {
+        if (!event.target.matches("#catalog-type")) return;
+        const numeric = event.target.value === "" || event.target.value === "Monster";
+        for (const filter of event.target.form.querySelectorAll("[data-catalog-range]")) filter.disabled = !numeric;
+    });
     document.addEventListener("click", (event) => {
         const trigger = event.target.closest("[data-card-detail]");
         if (trigger && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {

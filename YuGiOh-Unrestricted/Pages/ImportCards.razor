@@ -1,148 +1,92 @@
 @page "/import-cards"
 @inherits LocalizedComponent
-@attribute [Authorize(Policy = "CatalogOperator")]
-@inject IAuthorizationService Authorization
-@inject AuthenticationStateProvider Authentication
-@inject SessionStore Sessions
-@using System.Text.Json
-@using Microsoft.AspNetCore.Components.Forms
-@inject ICardService Cards
+@attribute [Authorize(Policy = YuGiOh_Unrestricted.Security.CatalogAdminRequirement.Policy)]
+@using YuGiOh_Unrestricted.Infrastructure.Services.Implementations
 
-<section class="panel route-message">
+<section class="panel route-message catalog-import" data-catalog-import data-limit="@CardService.CatalogLimitBytes">
     <h1>@Text["Import Cards"]</h1>
-    <p id="import-format" class="muted">@Text["Choose NewCards.json, up to 10 MB, with cards in the data array."]</p>
+    <p class="muted">@Text["Use a YGOPRODeck JSON document with a data array. Each import supports up to 10 MB."]</p>
 
-    <form class="actions import-form" @onsubmit="ImportCardsAsync" @onsubmit:preventDefault>
-        <label class="btn file-picker">
-            @Text["Choose file"]
-            <InputFile OnChange="OnFileSelected" disabled="@importing" aria-describedby="import-format" />
-        </label>
-        <button type="submit" class="btn primary" disabled="@importing">@Text["Import"]</button>
+    <form method="post" action="/import-cards" data-catalog-method="file">
+        <FormToken />
+        <fieldset class="form-stack" disabled="@(!ready)">
+            <legend>@Text["Import a JSON file"]</legend>
+            <div class="actions">
+                <label class="btn file-picker">
+                    @Text["Choose file"]
+                    <input type="file" name="catalogFile" accept=".json,application/json" aria-describedby="catalog-file-info" />
+                </label>
+                <button class="btn quiet" type="button" data-catalog-clear>@Text["Remove file"]</button>
+                <button class="btn primary" type="submit">@Text["Import file"]</button>
+            </div>
+            <p id="catalog-file-info" class="muted" data-catalog-file-info data-empty="@Text["Waiting for file..."]">@Text["Waiting for file..."]</p>
+        </fieldset>
     </form>
-    <p class="notice @statusStyle" role="status">@Text[status, statusArgs]</p>
+
+    <form method="post" action="/import-cards" data-catalog-method="text">
+        <FormToken />
+        <fieldset class="form-stack" disabled="@(!ready)">
+            <legend>@Text["Paste JSON"]</legend>
+            <label for="catalog-text" class="sr-only">@Text["JSON content"]</label>
+            <textarea id="catalog-text" rows="8" spellcheck="false"></textarea>
+            <div class="actions">
+                <button class="btn primary" type="submit">@Text["Import pasted JSON"]</button>
+                <button class="btn quiet" type="button" data-catalog-clear>@Text["Clear text"]</button>
+            </div>
+        </fieldset>
+    </form>
+
+    <div class="notice catalog-result" role="status" aria-live="polite" hidden data-catalog-result>
+        <p data-catalog-status></p>
+        <dl hidden data-catalog-counts>
+            @foreach (var (field, label) in Counts)
+            {
+                <div><dt>@Text[label]</dt><dd data-catalog-count="@field"></dd></div>
+            }
+        </dl>
+        <ul data-catalog-issues hidden></ul>
+    </div>
+    <div hidden aria-hidden="true">
+        @foreach (var (key, message) in Messages)
+        {
+            <span data-catalog-message="@key">@Text[message]</span>
+        }
+    </div>
 </section>
 
 @code {
-    private IBrowserFile? selectedFile;
-    private string status = "Waiting for file...";
-    private object?[] statusArgs = [];
-    private string? statusStyle;
-    private bool importing;
+    private bool ready;
 
-    private void SetStatus(string message, string? style = null, params object?[] args)
+    protected override void OnAfterRender(bool firstRender)
     {
-        status = message;
-        statusStyle = style;
-        statusArgs = args;
+        if (!firstRender) return;
+        ready = true;
+        StateHasChanged();
     }
 
-    private void OnFileSelected(InputFileChangeEventArgs e)
-    {
-        selectedFile = e.File;
-        SetStatus("Selected file: {0}", null, selectedFile.Name);
-    }
+    private static readonly (string Field, string Label)[] Counts =
+    [
+        ("total", "Records found"), ("inserted", "Cards inserted"), ("updated", "Cards updated"),
+        ("unchanged", "Cards unchanged"), ("duplicates", "Duplicate records"), ("invalid", "Invalid records")
+    ];
 
-    private async Task ImportCardsAsync()
-    {
-        var principal = (await Authentication.GetAuthenticationStateAsync()).User;
-        if (importing || await Sessions.ValidateAsync(principal) is null ||
-            !(await Authorization.AuthorizeAsync(principal, "CatalogOperator")).Succeeded || importing)
-            return;
-
-        if (selectedFile is null)
-        {
-            SetStatus("No file selected.", "error");
-            return;
-        }
-
-        if (!string.Equals(selectedFile.Name, "NewCards.json", StringComparison.Ordinal))
-        {
-            SetStatus("Invalid file name. Must be NewCards.json.", "error");
-            return;
-        }
-
-        importing = true;
-        SetStatus("Starting import...");
-        try
-        {
-            using var stream = selectedFile.OpenReadStream(10_000_000); // 10 MB
-            using var reader = new StreamReader(stream);
-            var json = await reader.ReadToEndAsync();
-
-            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-            var root = JsonSerializer.Deserialize<Root>(json, options);
-
-            if (root?.data is null || root.data.Count == 0)
-            {
-                SetStatus("No cards found in JSON.", "error");
-                return;
-            }
-
-            var additions = new List<YuGiOh_Unrestricted.Core.Models.Card>();
-            foreach (var c in root.data)
-            {
-                var imgUrl =
-                    c.card_images?.FirstOrDefault(x => x.id == c.id)?.image_url
-                    ?? c.card_images?.FirstOrDefault()?.image_url
-                    ?? "";
-
-                var card = new YuGiOh_Unrestricted.Core.Models.Card
-                {
-                    Id = Guid.NewGuid(),
-                    CardId = c.id,
-                    Name = c.name,
-                    Description = c.desc ?? "",
-                    Attack = c.atk,
-                    Defense = c.def,
-                    Level = c.level,
-                    Type = MapType(c.type),
-                    ImageUrl = imgUrl
-                };
-
-                additions.Add(card);
-            }
-
-            if (await Sessions.ValidateAsync(principal) is null || !(await Authorization.AuthorizeAsync(principal, "CatalogOperator")).Succeeded)
-                return;
-
-            var added = await Cards.ImportAsync(additions);
-            SetStatus("Import complete. Added {0} new cards, skipped {1}.", "success", added, additions.Count - added);
-        }
-        catch (Exception)
-        {
-            SetStatus("Import failed. Check the file and try again.", "error");
-        }
-        finally { importing = false; }
-    }
-
-    private YuGiOh_Unrestricted.Core.Models.Enums.ECardType MapType(string? type)
-    {
-        if (string.IsNullOrWhiteSpace(type)) return YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Monster;
-        if (type.Contains("Trap", StringComparison.OrdinalIgnoreCase)) return YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Trap;
-        if (type.Contains("Spell", StringComparison.OrdinalIgnoreCase)) return YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Spell;
-        return YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Monster;
-    }
-
-    private class Root
-    {
-        public List<CardJson> data { get; set; } = new();
-    }
-
-    private class CardJson
-    {
-        public int id { get; set; }
-        public string name { get; set; } = "";
-        public string type { get; set; } = "";
-        public string? desc { get; set; }
-        public int? atk { get; set; }
-        public int? def { get; set; }
-        public int? level { get; set; }
-        public List<CardImage>? card_images { get; set; }
-    }
-
-    private class CardImage
-    {
-        public int id { get; set; }
-        public string image_url { get; set; } = "";
-    }
+    private static readonly (string Code, string Message)[] Messages =
+    [
+        ("processing", "Importing cards…"), ("success", "Import complete."),
+        ("partial", "Import complete. Invalid records were skipped."),
+        ("invalid", "No cards imported. All records were invalid."),
+        ("choose", "No file selected."), ("file", "Choose a file with the .json extension."),
+        ("paste", "Paste the JSON content before importing."),
+        ("size", "The JSON exceeds the limit of 10,000,000 bytes."),
+        ("data", "Expected a JSON object containing a data array."),
+        ("empty", "The data array is empty."), ("format", "The content is not valid UTF-8 JSON."),
+        ("token", "The form expired. Reload the page and retry."),
+        ("forbidden", "Administrative access is required. Check your session and reload the page."),
+        ("persist", "The catalog could not be saved. No changes from this import were applied."),
+        ("failed", "Could not confirm the import result. Review the catalog or retry."),
+        ("identity", "Missing or invalid ID, name or type."), ("type", "Card type is not supported."),
+        ("field", "An optional field has an invalid value."),
+        ("record", "Record {0}"), ("record-id", "Record {0} (ID {1})"),
+        ("more", "Additional invalid records: {0}.")
+    ];
 }

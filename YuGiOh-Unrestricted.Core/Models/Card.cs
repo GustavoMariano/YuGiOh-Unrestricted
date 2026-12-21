@@ -13,6 +13,8 @@ public class Card
     public int? Attack { get; set; }
     public int? Defense { get; set; }
     public int? Level { get; set; }
+    public string? Race { get; set; }
+    public string? Attribute { get; set; }
 
     public string Description { get; set; } = string.Empty;
     public string ImageUrl { get; set; } = string.Empty;

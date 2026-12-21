@@ -1,10 +1,50 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using YuGiOh_Unrestricted.Core.Models;
+using YuGiOh_Unrestricted.Infrastructure.Data;
 
 namespace YuGiOh_Unrestricted.Tests.Integration;
 
 public class DuelPrivacyTests
 {
+    [Fact]
+    public async Task ImportedMetadataIsFrozenAndOnlyDisclosedToAuthorizedPlayers()
+    {
+        await using var duel = new DuelFixture();
+        await duel.Initialize(start: false);
+        await using var scope = duel.Host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+        var stop = TestContext.Current.CancellationToken;
+        var cards = db.Cards.Where(card => card.Name.StartsWith("Beta-hidden"));
+        await cards.ExecuteUpdateAsync(change => change.SetProperty(card => card.Race, "Private race")
+            .SetProperty(card => card.Attribute, "DIVINE").SetProperty(card => card.Attack, -1), stop);
+        foreach (var client in new[] { duel.A, duel.B })
+        {
+            Assert.Equal(DuelStatus.Applied, (await client.Act(new(DuelAction.SelectDeck, Reference: client.DeckId))).Status);
+            Assert.Equal(DuelStatus.Applied, (await client.Act(new(DuelAction.Ready))).Status);
+        }
+        await cards.ExecuteUpdateAsync(change => change.SetProperty(card => card.Race, "Catalog edit"), stop);
+        var initial = await duel.A.Sync();
+        var hidden = await duel.A.PayloadAt(initial.Revision);
+        Assert.DoesNotContain("Private race", hidden);
+        Assert.DoesNotContain("DIVINE", hidden);
+        Assert.All((await duel.B.Sync()).Self.Deck, card =>
+        {
+            Assert.Equal("Private race", card.Details?.Race);
+            Assert.Equal(-1, card.Details?.Attack);
+        });
+        var target = initial.Opponent!;
+        Assert.Equal(DuelStatus.Pending, (await duel.A.Act(new(DuelAction.View, Target: target.Seat,
+            Zone: ZoneType.Deck, Selection: [target.Deck[0].Reference]))).Status);
+        var request = Assert.Single((await duel.B.Sync()).Requests);
+        Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.Approve, Reference: request.Id))).Status);
+        var detail = Assert.Single(Assert.Single((await duel.A.Sync()).Views).Cards!);
+        Assert.Equal("Private race", detail.Race);
+        Assert.Equal("DIVINE", detail.Attribute);
+        Assert.Equal(-1, detail.Attack);
+    }
+
     [Fact]
     public async Task SnapshotsAndResyncContainOnlyPublicFieldsAndUnorderedOpaqueSelectors()
     {

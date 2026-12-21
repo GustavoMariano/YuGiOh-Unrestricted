@@ -63,6 +63,7 @@ app.MapControllers();
 app.MapBlazorHub();
 app.MapHub<GameHub>("/gamehub").RequireAuthorization(GameCredential.Scheme);
 app.MapAccountEndpoints();
+app.MapCatalogEndpoints();
 
 var protectedForms = app.MapGroup("").RequireAuthorization().AddEndpointFilter<FormProtection>()
     .AddEndpointFilter(async (context, next) =>

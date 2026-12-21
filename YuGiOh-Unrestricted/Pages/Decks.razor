@@ -40,13 +40,33 @@ else
             <article class="panel deck-tile" @key="d.Id">
                 <h2>@d.Name</h2>
                 <p class="muted">@Text["{0} / {1} cards", d.CardCount, DeckRules.MaxCards]</p>
-                <a class="btn" href="@($"/deckbuilder/{d.Id}")" aria-label="@Text["Open {0}", d.Name]">@Text["Open"]</a>
+                <div class="actions">
+                    <a class="btn" href="@($"/deckbuilder/{d.Id}")" aria-label="@Text["Open {0}", d.Name]">@Text["Open"]</a>
+                    @if (DeleteId != d.Id.ToString())
+                    {
+                        <form method="get" action="/decks">
+                            <button class="btn quiet" name="delete" value="@d.Id">@Text["Delete"]</button>
+                        </form>
+                    }
+                </div>
+                @if (DeleteId == d.Id.ToString())
+                {
+                    <p>@Text["Delete deck {0}?", d.Name]</p>
+                    <div class="actions">
+                        <form method="post" action="@($"/decks/{d.Id}/delete")">
+                            <FormToken />
+                            <button class="btn danger" type="submit">@Text["Confirm deletion"]</button>
+                        </form>
+                        <a class="btn quiet" href="/decks">@Text["Cancel"]</a>
+                    </div>
+                }
             </article>
         }
     </div>
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "delete")] private string? DeleteId { get; set; }
     private List<DeckSummary>? decks;
 
     protected override async Task OnInitializedAsync()

@@ -19,4 +19,5 @@ public interface IDeckService
     Task RenameDeckAsync(Guid userId, Guid deckId, string newName);
     Task<bool> AddCopyAsync(Guid userId, Guid deckId, Guid cardId);
     Task RemoveCopyAsync(Guid userId, Guid deckId, Guid cardId);
+    Task DeleteDeckAsync(Guid userId, Guid deckId, CancellationToken cancellationToken);
 }

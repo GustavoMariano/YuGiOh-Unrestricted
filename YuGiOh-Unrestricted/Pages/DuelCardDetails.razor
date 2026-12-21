@@ -11,7 +11,8 @@
     {
         <p class="muted duel-card-type">@Text[type.ToString()]</p>
     }
-    <CardAttributes Attack="Card.Attack" Defense="Card.Defense" Level="Card.Level" />
+    <CardAttributes Attack="Card.Attack" Defense="Card.Defense" Level="Card.Level" Type="Card.Type"
+                    Race="@Card.Race" Attribute="@Card.Attribute" />
     @if (!string.IsNullOrWhiteSpace(Card.Description))
     {
         <p class="description">@Card.Description</p>

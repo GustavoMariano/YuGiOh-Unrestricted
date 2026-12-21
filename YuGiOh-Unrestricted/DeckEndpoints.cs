@@ -21,6 +21,11 @@ internal static class DeckEndpoints
         });
 
         forms.MapPost("/decks/random", GenerateDeckAsync);
+        forms.MapPost("/decks/{deckId:guid}/delete", async (Guid deckId, HttpContext context, IDeckService decks) =>
+        {
+            await decks.DeleteDeckAsync(SessionIdentity.UserIdFrom(context.User), deckId, context.RequestAborted);
+            return Results.LocalRedirect("/decks");
+        });
 
         forms.MapPost("/deckbuilder/{deckId:guid}/add", async (Guid deckId, HttpRequest req, IDeckService decksSvc) =>
         {
@@ -44,7 +49,7 @@ internal static class DeckEndpoints
             var name = form["name"].ToString() ?? "";
             if (!string.IsNullOrWhiteSpace(name))
                 await decksSvc.RenameDeckAsync(SessionIdentity.UserIdFrom(req.HttpContext.User), deckId, name);
-            return Results.Redirect($"/deckbuilder/{deckId}");
+            return Results.LocalRedirect(DeckEditorUrl.AfterEdit(deckId, req.Query));
         });
     }
 

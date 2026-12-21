@@ -21,6 +21,7 @@ public class GameDbContext : DbContext
         const string emptyId = "'00000000-0000-0000-0000-000000000000'";
         var user = modelBuilder.Entity<User>();
         user.HasIndex(u => u.Nickname).IsUnique();
+        user.Property(u => u.IsAdmin).HasDefaultValue(false);
         user.Property(u => u.CredentialVersion).IsConcurrencyToken();
         user.ToTable(t =>
         {

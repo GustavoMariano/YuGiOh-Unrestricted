@@ -17,10 +17,10 @@ async function port(){
 const applicationPort=await port(), debugPort=await port();
 const base="http://127.0.0.1:"+applicationPort;
 const diagnostics=fs.openSync(dir+"/browser-host.log","a");
-function app(operator){
+function app(){
   return spawn("dotnet",[root+"/YuGiOh-Unrestricted/bin/Release/net10.0/YuGiOh-Unrestricted.dll","--urls",base],{
     cwd:root+"/YuGiOh-Unrestricted", windowsHide:true, stdio:["ignore",diagnostics,diagnostics],
-    env:{...process.env, ASPNETCORE_ENVIRONMENT:"Development",Authentication__GameHubOrigin:base,ConnectionStrings__Default:"Data Source="+dir+"/browser.sqlite;Foreign Keys=True",Catalog__OperatorIds__0:operator??"",DuelRuntime__RetentionSeconds:"12",DuelRuntime__SweepSeconds:"1",DuelRuntime__ReconnectingSeconds:"3"}
+    env:{...process.env, ASPNETCORE_ENVIRONMENT:"Development",Authentication__GameHubOrigin:base,ConnectionStrings__Default:"Data Source="+dir+"/browser.sqlite;Foreign Keys=True",DuelRuntime__RetentionSeconds:"12",DuelRuntime__SweepSeconds:"1",DuelRuntime__ReconnectingSeconds:"3"}
   });
 }
 async function reachable(url){
@@ -59,12 +59,10 @@ try{
   for(let i=1;i<=1000;i++)add.run(crypto.randomUUID().toUpperCase(),500000+i,"Browser synthetic item "+String(i).padStart(5,"0"),i%3,"Synthetic large fixture",art[i%3]);
   db.exec("COMMIT");
   const row=db.prepare("SELECT Id FROM Users WHERE Nickname=?").get(nickname);
+  if(row) db.prepare("UPDATE Users SET IsAdmin=1 WHERE Id=?").run(row.Id);
   db.close();
   if(!row)throw Error("Operador sintético ausente.");
   fs.writeFileSync(dir+"/browser-operator.json",JSON.stringify({nickname,password,id:row.Id}));
-  await close(web);
-  web=app(row.Id);
-  await reachable(base+"/login");
   chromium=spawn(edge,["--headless=new","--disable-gpu","--disable-extensions","--disable-background-networking",
     "--no-first-run","--remote-debugging-port="+debugPort,"--user-data-dir="+dir+"/edge-profile","about:blank"],{
     windowsHide:true,stdio:"ignore"

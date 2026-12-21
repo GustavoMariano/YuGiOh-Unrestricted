@@ -30,7 +30,7 @@ else
                 <h2 id="composition-title">@deck.Name</h2>
                 <span class="count">@Text["{0} / {1} cards", total, DeckRules.MaxCards]</span>
             </div>
-            <form class="form-stack" method="post" action="@($"/deckbuilder/{DeckId}/rename")">
+            <form class="form-stack" method="post" action="@EditUrl("rename")">
                 <FormToken />
                 <label for="deck-name">@Text["Deck name"]</label>
                 <div class="actions field-actions">
@@ -91,7 +91,21 @@ else
                         <option value="Trap" selected="@(filterTypeText == "Trap")">@Text["Trap"]</option>
                     </select>
                 </div>
-                <button class="btn primary" type="submit">@Text["Search"]</button>
+                @RangeFilter("level", "Level", CardSearchOptions.Levels, searchOptions.Level)
+                @RangeFilter("atk", "ATK", CardSearchOptions.Attacks, searchOptions.Attack)
+                <div class="form-stack">
+                    <label for="catalog-sort">@Text["Sort by"]</label>
+                    <select id="catalog-sort" name="sort">
+                        @foreach (var (sort, label) in SortChoices)
+                        {
+                            <option value="@sort" selected="@(searchOptions.Sort == sort)">@Text[label]</option>
+                        }
+                    </select>
+                </div>
+                <div class="actions">
+                    <button class="btn primary" type="submit">@Text["Search"]</button>
+                    <a class="btn quiet" href="@DeckEditorUrl.Build(DeckId, null, null, null, searched: true)">@Text["Clear filters"]</a>
+                </div>
             </form>
 
             @if (results is null)
@@ -147,7 +161,8 @@ else
                     <img src="@card.ImageUrl" alt="@card.Name" width="240" height="336" />
                 }
                 <div class="card-copy">
-                    <CardAttributes Attack="card.Attack" Defense="card.Defense" Level="card.Level" />
+                    <CardAttributes Attack="card.Attack" Defense="card.Defense" Level="card.Level" Type="card.Type"
+                                    Race="@card.Race" Attribute="@card.Attribute" />
                     <p>@card.Description</p>
                 </div>
             </div>
@@ -162,6 +177,17 @@ else
     [SupplyParameterFromQuery(Name = "page")] private string? QueryPage { get; set; }
     [SupplyParameterFromQuery(Name = "details")] private string? QueryDetail { get; set; }
     [SupplyParameterFromQuery(Name = "search")] private string? QuerySearch { get; set; }
+    [SupplyParameterFromQuery(Name = "level")] private string? QueryLevel { get; set; }
+    [SupplyParameterFromQuery(Name = "atk")] private string? QueryAttack { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] private string? QuerySort { get; set; }
+
+    private static readonly (CardSort Sort, string Label)[] SortChoices =
+    [
+        (CardSort.Name, "Name A–Z"), (CardSort.NameDescending, "Name Z–A"),
+        (CardSort.Attack, "ATK ascending"), (CardSort.AttackDescending, "ATK descending"),
+        (CardSort.Defense, "DEF ascending"), (CardSort.DefenseDescending, "DEF descending")
+    ];
+    private CardSearchOptions searchOptions = new(CardSort.Name, null, null);
 
     private const int MaxPage = int.MaxValue / CardSearchPage.Size;
     private Deck? deck;
@@ -184,7 +210,13 @@ else
         var cancellationToken = operation.Token;
         var target = DeckId;
         var term = QueryTerm ?? "";
-        var typeText = QueryType ?? "";
+        ECardType? type = Enum.TryParse<ECardType>(QueryType, out var parsed) && Enum.IsDefined(parsed) ? parsed : null;
+        var typeText = type?.ToString() ?? "";
+        var numeric = type is null or ECardType.Monster;
+        var sort = Enum.TryParse<CardSort>(QuerySort, out var choice) && Enum.IsDefined(choice) ? choice : CardSort.Name;
+        var options = new CardSearchOptions(sort,
+            numeric ? ParseRange(CardSearchOptions.Levels, QueryLevel) : null,
+            numeric ? ParseRange(CardSearchOptions.Attacks, QueryAttack) : null);
         var page = int.TryParse(QueryPage, out var requestedPage) ? Math.Clamp(requestedPage, 1, MaxPage) : 1;
         var detailId = Guid.TryParse(QueryDetail, out var id) ? id : (Guid?)null;
         loading = true;
@@ -214,10 +246,10 @@ else
             }
 
             CardSearchPage? found = null;
-            if (QuerySearch == "1" || QueryTerm is not null || QueryType is not null)
+            if (QuerySearch == "1" || QueryTerm is not null || QueryType is not null ||
+                QueryLevel is not null || QueryAttack is not null || QuerySort is not null)
             {
-                ECardType? type = Enum.TryParse<ECardType>(typeText, out var parsed) ? parsed : null;
-                found = await CardsSvc.SearchPageAsync(type, term, (page - 1) * CardSearchPage.Size, cancellationToken);
+                found = await CardsSvc.FilterPageAsync(type, term, options, (page - 1) * CardSearchPage.Size, cancellationToken);
             }
 
             Card? detail = null;
@@ -231,6 +263,7 @@ else
             deck = loaded;
             filterTypeText = typeText;
             searchTerm = term;
+            searchOptions = options;
             pageNumber = page;
             results = found;
             detailCard = detail;
@@ -285,7 +318,25 @@ else
     private string EditUrl(string operation) => EditorUrl(pageNumber, operation: operation);
     private string EditorUrl(int page, Guid? details = null, string? operation = null) =>
         DeckEditorUrl.Build(DeckId, searchTerm, filterTypeText,
-            page.ToString(System.Globalization.CultureInfo.InvariantCulture), results is not null, details, operation);
+            page.ToString(System.Globalization.CultureInfo.InvariantCulture), results is not null, details, operation,
+            searchOptions.Level?.Min.ToString(), searchOptions.Attack?.Min.ToString(),
+            searchOptions.Sort == CardSort.Name ? null : searchOptions.Sort.ToString());
+
+    private static CardRange? ParseRange(IReadOnlyList<CardRange> ranges, string? value) =>
+        int.TryParse(value, out var min) ? ranges.FirstOrDefault(range => range.Min == min) : null;
+
+    private RenderFragment RangeFilter(string name, string label, IReadOnlyList<CardRange> ranges, CardRange? current) =>
+        @<div class="form-stack">
+            <label for="@($"catalog-{name}")">@Text[label]</label>
+            <select id="@($"catalog-{name}")" name="@name" data-catalog-range="true" disabled="@(filterTypeText is "Spell" or "Trap")">
+                <option value="" selected="@(current is null)">@Text["All"]</option>
+                @foreach (var range in ranges)
+                {
+                    <option value="@range.Min" selected="@(current == range)">@(range.MaxExclusive is { } max
+                        ? $"{range.Min}–{(name == "level" ? max - 1 : max)}" : $"{range.Min}+")</option>
+                }
+            </select>
+        </div>;
 
     private static string DetailId(Guid id, bool composition) => $"{(composition ? "deck" : "catalog")}-detail-{id:N}";
     private static string ImageSource(string? source) => string.IsNullOrWhiteSpace(source) ? "/img/card-back.jpg" : source;

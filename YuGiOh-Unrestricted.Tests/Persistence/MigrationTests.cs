@@ -15,7 +15,8 @@ public class MigrationTests
         "20250919045529_AddMatchPlayers",
         "20261218032953_SecureAccountSessions",
         "20261218062843_EnforceDataIntegrity",
-        "20261218171644_TrackDuelLifecycle"
+        "20261218171644_TrackDuelLifecycle",
+        "20261221024323_AdminCatalogMetadata"
     ];
 
     [Fact]
@@ -27,7 +28,7 @@ public class MigrationTests
         var user = Guid.NewGuid();
         var room = Guid.NewGuid();
         var participant = Guid.NewGuid();
-        await db.GetService<IMigrator>().MigrateAsync(Migrations[^2], stop);
+        await db.GetService<IMigrator>().MigrateAsync(Migrations[^3], stop);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO Users (Id, Nickname, PasswordHash, CredentialVersion, RequiresPasswordReset)
             VALUES ({user}, 'Legacy synthetic player', '', {Guid.NewGuid()}, 0);
@@ -43,9 +44,51 @@ public class MigrationTests
         Assert.Equal(participant, seat.Id);
         Assert.Equal(user, seat.UserId);
         Assert.Equal(2, seat.Seat);
-        await db.GetService<IMigrator>().MigrateAsync(Migrations[^2], stop);
+        await db.GetService<IMigrator>().MigrateAsync(Migrations[^3], stop);
         await db.Database.MigrateAsync(stop);
         Assert.Equal(MatchRuntimeStatus.Unknown, (await db.Matches.AsNoTracking().SingleAsync(stop)).RuntimeStatus);
+    }
+
+    [Fact]
+    public async Task AdminCatalogMigrationKeepsExistingCredentialsSessionsAndCatalogLinks()
+    {
+        await using var database = new SqliteTestDatabase();
+        await using var db = database.CreateContext();
+        var stop = TestContext.Current.CancellationToken;
+        await db.GetService<IMigrator>().MigrateAsync(Migrations[^2], stop);
+        var user = Guid.NewGuid();
+        var version = Guid.NewGuid();
+        var session = Guid.NewGuid();
+        var card = Guid.NewGuid();
+        var deck = Guid.NewGuid();
+        var copy = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO Users (Id, Nickname, PasswordHash, CredentialVersion, RequiresPasswordReset)
+            VALUES ({user}, 'Existing owner', 'existing synthetic hash', {version}, 0);
+            INSERT INTO UserSessions (Id, UserId, ExpiresAtUtc, CredentialVersion)
+            VALUES ({session}, {user}, '2030-01-01 00:00:00', {version});
+            INSERT INTO Cards (Id, CardId, Name, Type, Attack, Defense, Description, ImageUrl)
+            VALUES ({card}, 99, 'Existing card', 0, -1, 0, '', '');
+            INSERT INTO Decks (Id, UserId, Name) VALUES ({deck}, {user}, 'Existing deck');
+            INSERT INTO DeckCards (Id, DeckId, CardId, Count, Position) VALUES ({copy}, {deck}, {card}, 2, 0);
+            """, stop);
+        await db.Database.MigrateAsync(stop);
+        var saved = await db.Users.AsNoTracking().SingleAsync(stop);
+        Assert.Equal(user, saved.Id);
+        Assert.False(saved.IsAdmin);
+        Assert.False(saved.RequiresPasswordReset);
+        Assert.Equal(version, saved.CredentialVersion);
+        Assert.Equal("existing synthetic hash", saved.PasswordHash);
+        Assert.Equal(session, (await db.UserSessions.SingleAsync(stop)).Id);
+        var entry = await db.DeckCards.Include(item => item.Card).SingleAsync(stop);
+        Assert.Equal(copy, entry.Id);
+        Assert.Equal(deck, entry.DeckId);
+        Assert.Equal(card, entry.Card.Id);
+        Assert.Equal(99, entry.Card.CardId);
+        Assert.Equal(-1, entry.Card.Attack);
+        Assert.Equal(0, entry.Card.Defense);
+        Assert.Null(entry.Card.Race);
+        Assert.Null(entry.Card.Attribute);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ namespace YuGiOh_Unrestricted;
 internal static class DeckEditorUrl
 {
     public static string Build(Guid deckId, string? term, string? type, string? page, bool searched,
-        Guid? details = null, string? operation = null)
+        Guid? details = null, string? operation = null, string? level = null, string? atk = null, string? sort = null)
     {
         var path = $"/deckbuilder/{deckId}";
         if (operation is not null) path += $"/{operation}";
@@ -13,6 +13,9 @@ internal static class DeckEditorUrl
         {
             ["q"] = string.IsNullOrEmpty(term) ? null : term,
             ["type"] = string.IsNullOrEmpty(type) ? null : type,
+            ["level"] = string.IsNullOrEmpty(level) ? null : level,
+            ["atk"] = string.IsNullOrEmpty(atk) ? null : atk,
+            ["sort"] = string.IsNullOrEmpty(sort) ? null : sort,
             ["page"] = string.IsNullOrEmpty(page) || page == "1" ? null : page,
             ["search"] = searched ? "1" : null,
             ["details"] = details?.ToString()
@@ -21,5 +24,5 @@ internal static class DeckEditorUrl
 
     public static string AfterEdit(Guid deckId, IQueryCollection query) =>
         Build(deckId, query["q"], query["type"], query["page"], query["search"] == "1" ||
-            query.ContainsKey("q") || query.ContainsKey("type"));
+            query.ContainsKey("q") || query.ContainsKey("type"), level: query["level"], atk: query["atk"], sort: query["sort"]);
 }

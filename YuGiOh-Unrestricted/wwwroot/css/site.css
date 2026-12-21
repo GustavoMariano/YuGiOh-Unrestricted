@@ -214,12 +214,22 @@ button:disabled, select:disabled, input:disabled { opacity: .58; cursor: not-all
 .deck-tile p { margin-block: .45rem 1rem; }
 .file-picker { position: relative; cursor: pointer; }
 .file-picker input { position: absolute; inset: 0; inline-size: 100%; opacity: 0; cursor: pointer; }
+.catalog-import form + form, .catalog-result { margin-block-start: 1rem; }
+.catalog-import fieldset { border: 1px solid var(--border-subtle); border-radius: .55rem; padding: .7rem; }
+.catalog-import legend { font-weight: 700; padding-inline: .3rem; }
+.catalog-import textarea { inline-size: 100%; min-inline-size: 0; resize: vertical; border: 1px solid var(--border-subtle);
+    border-radius: .35rem; padding: .6rem; background: var(--surface); color: inherit; font: .9rem/1.45 monospace; }
+.catalog-import #catalog-file-info { margin: .35rem 0 0; }
+.catalog-result dl:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .55rem; }
+.catalog-result dd { margin: 0; font-weight: 700; }
 
 .editor-grid { display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(0, 2.55fr); gap: 1rem; align-items: start; }
 .deck-composition { position: sticky; inset-block-start: 1rem; max-block-size: calc(100dvh - 2rem); overflow: auto; }
 .deck-composition h2, .catalog-card strong { overflow-wrap: anywhere; }
 .deck-composition > form, .catalog-search, .catalog-heading { margin-block: .75rem; }
-.catalog-search { display: grid; grid-template-columns: minmax(0, 2fr) minmax(6.5rem, 1fr) auto; align-items: end; gap: .5rem; }
+.catalog-search { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); align-items: end; gap: .5rem; }
+.catalog-search .actions { grid-column: 1 / -1; }
+[data-close-detail] { white-space: nowrap; flex-shrink: 0; }
 .catalog-search input, .catalog-search select { inline-size: 100%; }
 .catalog-grid, .composition-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .65rem; }
 .catalog-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.8rem), 1fr)); }

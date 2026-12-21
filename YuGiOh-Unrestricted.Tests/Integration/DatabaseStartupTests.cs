@@ -40,6 +40,6 @@ public sealed class DatabaseStartupTests
 
         var error = Assert.Throws<InvalidOperationException>(() => host.CreateHttpsClient());
         Assert.Contains(diagnostic, error.Message);
-        Assert.Equal(currentHistory ? 7 : 4, (await db.Database.GetAppliedMigrationsAsync(stop)).Count());
+        Assert.Equal(currentHistory ? db.Database.GetMigrations().Count() : 4, (await db.Database.GetAppliedMigrationsAsync(stop)).Count());
     }
 }

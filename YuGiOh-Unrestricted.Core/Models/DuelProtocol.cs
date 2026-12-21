@@ -25,6 +25,10 @@ public sealed record CardDetails(string Name, string Description, string ImageUr
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ECardType? Type { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Race { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Attribute { get; init; }
 }
 public sealed record DuelCardView(Guid Reference, bool FaceDown, bool Defense, bool Published, CardDetails? Details);
 public sealed record DuelPlayerView(int Seat, string Name, bool Online, int Life, bool Ready, bool AllowOpponent,

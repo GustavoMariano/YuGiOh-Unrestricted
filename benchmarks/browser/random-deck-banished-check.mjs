@@ -76,8 +76,9 @@ export async function randomDeckAndBanished(a, b, dbPath, login) {
     await a.includes("Conjunto demonstrativo (40)");
     const battle = await a.ev("location.pathname");
     await b.go("/lobby","Join Battle");
-    await b.enter("[name=code]",battle.split("/").pop());
-    await b.click("Join Battle");
+    await b.until("document.readyState==='complete' && Boolean(document.querySelector('form[action=\"/lobby/join\"]'))", "Join form ready");
+    await b.ev("(()=>{const f=document.querySelector('form[action=\"/lobby/join\"]'); f.elements.code.value=" +
+        JSON.stringify(battle.split("/").pop()) + "; f.requestSubmit();})()");
     await b.includes("Zero-category deck (4)");
     await a.click("Conjunto demonstrativo (40)"); await a.click("Ready"); await a.includes("You: Ready");
     await b.click("Zero-category deck (4)"); await b.click("Ready");

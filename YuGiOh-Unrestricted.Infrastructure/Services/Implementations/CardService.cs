@@ -4,23 +4,30 @@ using Microsoft.EntityFrameworkCore;
 using YuGiOh_Unrestricted.Core.Models;
 using YuGiOh_Unrestricted.Core.Models.Enums;
 using YuGiOh_Unrestricted.Infrastructure.Data;
+using YuGiOh_Unrestricted.Infrastructure.Security;
 using YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
 
 namespace YuGiOh_Unrestricted.Infrastructure.Services.Implementations;
 
-public class CardService(IDbContextFactory<GameDbContext> contexts) : ICardService
+public class CardService(IDbContextFactory<GameDbContext> contexts, TimeProvider? clock = null) : ICardService
 {
+    public const int CatalogLimitBytes = CatalogJson.MaxBytes;
     private const int ImportBatchSize = 128;
     // Keep one bind parameter per batch. Preserve file order so the first occurrence of each external ID wins.
     private const string ImportSql = """
-        INSERT INTO Cards (Id, CardId, Name, Type, Attack, Defense, Level, Description, ImageUrl)
+        INSERT INTO Cards (Id, CardId, Name, Type, Attack, Defense, Level, Description, ImageUrl, Race, Attribute)
         SELECT upper(json_extract(value, '$.Id')), json_extract(value, '$.CardId'), json_extract(value, '$.Name'),
                json_extract(value, '$.Type'), json_extract(value, '$.Attack'), json_extract(value, '$.Defense'),
-               json_extract(value, '$.Level'), json_extract(value, '$.Description'), json_extract(value, '$.ImageUrl')
+               json_extract(value, '$.Level'), json_extract(value, '$.Description'), json_extract(value, '$.ImageUrl'),
+               json_extract(value, '$.Race'), json_extract(value, '$.Attribute')
         FROM json_each($cards)
         WHERE true
         ORDER BY key
-        ON CONFLICT (CardId) WHERE CardId > 0 DO NOTHING
+        ON CONFLICT (CardId) WHERE CardId > 0 DO UPDATE SET
+            Name = excluded.Name, Type = excluded.Type, Attack = excluded.Attack, Defense = excluded.Defense,
+            Level = excluded.Level, Description = excluded.Description, ImageUrl = excluded.ImageUrl,
+            Race = excluded.Race, Attribute = excluded.Attribute
+        WHERE $update
         """;
 
     public async Task<List<Card>> SearchAsync(ECardType? type, string? nameLike)
@@ -30,16 +37,55 @@ public class CardService(IDbContextFactory<GameDbContext> contexts) : ICardServi
         return await query.OrderBy(c => c.Name).ToListAsync();
     }
 
-    public async Task<CardSearchPage> SearchPageAsync(ECardType? type, string? nameLike, int offset, CancellationToken cancellationToken)
+    public Task<CardSearchPage> SearchPageAsync(ECardType? type, string? nameLike, int offset, CancellationToken cancellationToken) =>
+        FilterPageAsync(type, nameLike, new(CardSort.Name, null, null), offset, cancellationToken);
+
+    public async Task<CardSearchPage> FilterPageAsync(ECardType? type, string? nameLike, CardSearchOptions options, int offset,
+        CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         var query = await SearchAsync(db, type, nameLike, cancellationToken);
-        var rows = await query.OrderBy(c => c.Name).ThenBy(c => c.Id)
+        var numericFilters = (type is null or ECardType.Monster) && (options.Level is not null || options.Attack is not null);
+        if (numericFilters)
+        {
+            if (options.Level is { } level)
+                query = query.Where(c => c.Type != ECardType.Monster ||
+                    (c.Level >= level.Min && (level.MaxExclusive == null || c.Level < level.MaxExclusive)));
+            if (options.Attack is { } attack)
+                query = query.Where(c => c.Type != ECardType.Monster ||
+                    (c.Attack >= attack.Min && (attack.MaxExclusive == null || c.Attack < attack.MaxExclusive)));
+        }
+
+        IOrderedQueryable<Card> ordered;
+        if (options.Sort is CardSort.Attack or CardSort.AttackDescending or CardSort.Defense or CardSort.DefenseDescending)
+        {
+            var byAttack = options.Sort is CardSort.Attack or CardSort.AttackDescending;
+            var values = query.Select(c => new { Card = c, Value = byAttack ? c.Attack : c.Defense });
+            var groups = values.OrderBy(x => x.Card.Type != ECardType.Monster ? 2 : x.Value == null || x.Value == -1 ? 1 : 0);
+            var sorted = options.Sort is CardSort.AttackDescending or CardSort.DefenseDescending
+                ? groups.ThenByDescending(x => x.Card.Type == ECardType.Monster && x.Value != -1 ? x.Value : null)
+                : groups.ThenBy(x => x.Card.Type == ECardType.Monster && x.Value != -1 ? x.Value : null);
+            var rowsByValue = await sorted.ThenBy(x => x.Card.Name).ThenBy(x => x.Card.Id).Skip(offset)
+                .Take(CardSearchPage.Size + 1).Select(x => new CardSearchItem(x.Card.Id, x.Card.Name, x.Card.ImageUrl))
+                .ToArrayAsync(cancellationToken);
+            return ToPage(rowsByValue);
+        }
+        if (numericFilters && type is null)
+        {
+            var groups = query.OrderBy(c => c.Type != ECardType.Monster);
+            ordered = options.Sort == CardSort.NameDescending ? groups.ThenByDescending(c => c.Name) : groups.ThenBy(c => c.Name);
+        }
+        else
+            ordered = options.Sort == CardSort.NameDescending ? query.OrderByDescending(c => c.Name) : query.OrderBy(c => c.Name);
+        var rows = await ordered.ThenBy(c => c.Id)
             .Skip(offset).Take(CardSearchPage.Size + 1).Select(c => new CardSearchItem(c.Id, c.Name, c.ImageUrl))
             .ToArrayAsync(cancellationToken);
-        return rows.Length > CardSearchPage.Size ? new(rows[..CardSearchPage.Size], true) : new(rows, false);
+        return ToPage(rows);
     }
+
+    private static CardSearchPage ToPage(CardSearchItem[] rows) =>
+        rows.Length > CardSearchPage.Size ? new(rows[..CardSearchPage.Size], true) : new(rows, false);
 
     private static async Task<IQueryable<Card>> SearchAsync(GameDbContext db, ECardType? type, string? nameLike,
         CancellationToken cancellationToken)
@@ -72,11 +118,50 @@ public class CardService(IDbContextFactory<GameDbContext> contexts) : ICardServi
         await using var transaction = await db.Database.BeginTransactionAsync();
         var added = 0;
         foreach (var batch in cards.Chunk(ImportBatchSize))
-        {
-            var data = new SqliteParameter("$cards", JsonSerializer.Serialize(batch));
-            added += await db.Database.ExecuteSqlRawAsync(ImportSql, data);
-        }
+            added += await WriteBatchAsync(db, batch, update: false, CancellationToken.None);
         await transaction.CommitAsync();
         return added;
     }
+
+    public async Task<CatalogImportResult> ImportCatalogAsync(Stream json, SessionIdentity actor, CancellationToken cancellationToken)
+    {
+        var input = await CatalogJson.ReadAsync(json, cancellationToken);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        // Check revocation and read current cards under the same SQLite write transaction.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await SessionStore.ActiveSessions(db, actor.UserId, actor.SessionId, (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime)
+                .AnyAsync(s => s.User.IsAdmin, cancellationToken)) throw new UnauthorizedAccessException();
+
+        var inserted = 0;
+        var updated = 0;
+        var unchanged = 0;
+        foreach (var batch in input.Cards.Chunk(ImportBatchSize))
+        {
+            var ids = batch.Select(row => row.CardId).ToArray();
+            var existing = await db.Cards.AsNoTracking().Where(card => ids.Contains(card.CardId))
+                .ToDictionaryAsync(card => card.CardId, cancellationToken);
+            var changes = new List<Card>(batch.Length);
+            foreach (var row in batch)
+            {
+                var previous = existing.GetValueOrDefault(row.CardId);
+                var merged = row.Merge(previous);
+                if (previous is null) inserted++;
+                else if (!SameCard(merged, previous)) updated++;
+                else { unchanged++; continue; }
+                changes.Add(merged);
+            }
+            if (changes.Count != 0)
+                await WriteBatchAsync(db, changes, update: true, cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
+        return new(input.Total, inserted, updated, unchanged, input.Duplicates, input.Invalid, input.Issues);
+    }
+
+    private static bool SameCard(Card a, Card b) => a.Name == b.Name && a.Type == b.Type && a.Description == b.Description &&
+        a.ImageUrl == b.ImageUrl && a.Race == b.Race && a.Attribute == b.Attribute && a.Attack == b.Attack &&
+        a.Defense == b.Defense && a.Level == b.Level;
+
+    private static Task<int> WriteBatchAsync(GameDbContext db, IReadOnlyCollection<Card> cards, bool update, CancellationToken stop) =>
+        db.Database.ExecuteSqlRawAsync(ImportSql,
+            [new SqliteParameter("$cards", JsonSerializer.Serialize(cards)), new SqliteParameter("$update", update)], stop);
 }

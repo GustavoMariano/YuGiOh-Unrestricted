@@ -2,12 +2,52 @@ using Microsoft.EntityFrameworkCore;
 using YuGiOh_Unrestricted.Core.Models;
 using YuGiOh_Unrestricted.Core.Models.Enums;
 using YuGiOh_Unrestricted.Infrastructure.Services.Implementations;
+using YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
 using YuGiOh_Unrestricted.Tests.Persistence;
 
 namespace YuGiOh_Unrestricted.Tests.Integration;
 
 public class CardServiceTests
 {
+    [Fact]
+    public async Task NumericFiltersAndOrderingPrecedePaginationAndDistinguishUndefinedValues()
+    {
+        var stop = TestContext.Current.CancellationToken;
+        await using var database = new SqliteTestDatabase();
+        await using var db = database.CreateContext();
+        await db.Database.MigrateAsync(stop);
+        var boundaries = new[] { 0, 500, 1000, 1500, 2000, 2500, 3000, 4000 };
+        db.Cards.AddRange(boundaries.Select((atk, i) =>
+            new Card { Name = $"Sample {i}", Level = 2, Attack = atk, Defense = 4000 - atk }));
+        db.Cards.AddRange(Enumerable.Range(0, 51).Select(i =>
+            new Card { Name = $"Sample bulk {i:D2}", Level = 4, Attack = 499 }));
+        db.Cards.AddRange(new Card { Name = "Sample no level", Attack = 9 },
+            new Card { Name = "Sample undefined", Level = 1, Attack = -1, Defense = -1 },
+            new Card { Name = "Sample no attack", Level = 3 },
+            new Card { Name = "A Sample spell", Type = ECardType.Spell });
+        await db.SaveChangesAsync(stop);
+        var service = new CardService(database);
+        async Task<CardSearchPage> Find(CardSort sort, CardRange? level = null, CardRange? attack = null, int offset = 0, ECardType? type = null) =>
+            await service.FilterPageAsync(type, "sample", new(sort, level, attack), offset, stop);
+        for (var i = 0; i < boundaries.Length; i++)
+        {
+            var page = await Find(CardSort.Name, CardSearchOptions.Levels[0], CardSearchOptions.Attacks[i]);
+            Assert.Equal(new[] { $"Sample {i}", "A Sample spell" }, page.Items.Select(c => c.Name));
+        }
+        var first = await Find(CardSort.AttackDescending, CardSearchOptions.Levels[1], CardSearchOptions.Attacks[0]);
+        Assert.True(first.HasMore);
+        Assert.Equal("Sample bulk 00", first.Items[0].Name);
+        var next = await Find(CardSort.AttackDescending, CardSearchOptions.Levels[1], CardSearchOptions.Attacks[0], 50);
+        Assert.Equal(new[] { "Sample bulk 50", "A Sample spell" }, next.Items.Select(c => c.Name));
+        Assert.Equal("Sample 7", (await Find(CardSort.AttackDescending)).Items[0].Name);
+        Assert.Equal("Sample 0", (await Find(CardSort.DefenseDescending)).Items[0].Name);
+        Assert.Equal("Sample 7", (await Find(CardSort.Defense)).Items[0].Name);
+        Assert.Equal("A Sample spell", (await Find(CardSort.NameDescending, CardSearchOptions.Levels[3], type: ECardType.Spell)).Items.Single().Name);
+        var last = await Find(CardSort.Attack, offset: 50);
+        Assert.Equal("A Sample spell", last.Items[^1].Name);
+        Assert.Contains("Sample undefined", last.Items[^2..^1].Select(c => c.Name));
+    }
+
     [Fact]
     public async Task PagedSearchSupportsLiteralCaseInsensitiveSubstringsAndEmptyTerms()
     {

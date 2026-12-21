@@ -32,7 +32,8 @@ internal sealed class DuelCard(Guid catalogId, int originSeat, CardDetails detai
     public void SetReferences(DuelReferences references) => _references = references;
 
     public static DuelCard FromCatalog(Card card, int originSeat) => new(card.Id, originSeat, new CardDetails(
-        card.Name, card.Description, card.ImageUrl, card.Attack, card.Defense, card.Level) { Type = card.Type });
+        card.Name, card.Description, card.ImageUrl, card.Attack, card.Defense, card.Level)
+        { Type = card.Type, Race = card.Race, Attribute = card.Attribute });
 
     public bool IsPublic(ZoneType zone) => zone switch
     {

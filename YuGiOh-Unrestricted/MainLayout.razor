@@ -9,6 +9,9 @@
             <NavLink href="/lobby">@Text["Lobby"]</NavLink>
             <NavLink href="/decks">@Text["Decks"]</NavLink>
             <NavLink href="/login">@Text["Login"]</NavLink>
+            <AuthorizeView Policy="@YuGiOh_Unrestricted.Security.CatalogAdminRequirement.Policy">
+                <Authorized><NavLink href="/import-cards">@Text["Import Cards"]</NavLink></Authorized>
+            </AuthorizeView>
         </nav>
         <div class="site-tools">
             <AuthorizeView>

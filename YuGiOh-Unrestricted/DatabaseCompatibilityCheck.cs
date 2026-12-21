@@ -6,10 +6,12 @@ using YuGiOh_Unrestricted.Infrastructure.Data;
 namespace YuGiOh_Unrestricted;
 
 internal sealed class DatabaseCompatibilityCheck(IDbContextFactory<GameDbContext> contexts,
-    ILogger<DatabaseCompatibilityCheck> logger) : IHostedLifecycleService
+    IConfiguration configuration, ILogger<DatabaseCompatibilityCheck> logger) : IHostedLifecycleService
 {
     public async Task StartingAsync(CancellationToken cancellationToken)
     {
+        if (configuration.GetSection("Catalog:OperatorIds").GetChildren().Any())
+            logger.LogWarning("Catalog:OperatorIds is retired. Review the previously authorized GUIDs and explicitly set Users.IsAdmin in the intended database.");
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         var settings = new SqliteConnectionStringBuilder(db.Database.GetConnectionString())
         {
