@@ -29,7 +29,7 @@ export async function manageDecks(ui, path) {
     await ui.until("!new URLSearchParams(location.search).has('page') && "+names+".at(0)==='Filtro Fixture 00'", "New sort resets page");
     await ui.until("document.readyState==='complete' && Boolean(window.unrestricted)", "Editor scripts ready");
     await ui.ev("const type=document.querySelector('#catalog-type');type.value='Spell';type.dispatchEvent(new Event('change',{bubbles:true}));");
-    await ui.until("document.querySelectorAll('[data-catalog-range]:disabled').length===2", "Numeric ranges disabled for spells");
+    await ui.until("document.querySelector('#catalog-level').disabled && document.querySelector('#catalog-atk').disabled", "Numeric ranges disabled for spells");
     await ui.click("Clear filters");
     await ui.until("!new URLSearchParams(location.search).has('atk') && !new URLSearchParams(location.search).has('sort')", "Filters cleared");
     await ui.includes("× 1");

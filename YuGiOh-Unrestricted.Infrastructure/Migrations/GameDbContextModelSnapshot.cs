@@ -39,6 +39,14 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DescriptionPt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("HasEffect")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("ImageUrl")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -48,6 +56,9 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NamePt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Race")
@@ -105,6 +116,11 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
                     b.Property<Guid>("DeckId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsExtra")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("Position")
                         .HasColumnType("INTEGER");
 
@@ -112,7 +128,7 @@ namespace YuGiOh_Unrestricted.Infrastructure.Migrations
 
                     b.HasIndex("CardId");
 
-                    b.HasIndex("DeckId", "CardId")
+                    b.HasIndex("DeckId", "CardId", "IsExtra")
                         .IsUnique();
 
                     b.ToTable("DeckCards", t =>

@@ -2,8 +2,9 @@
 
 <section class="player @(Own ? "player-bottom" : "player-top")" aria-label="@Text[Own ? "Your field" : "Opponent field"]">
     <div class="player-info @(Own ? "me" : "opp")">
-        <div class="player-label">
+        <div class="player-label @(IsTurnPlayer ? "turn-player" : null)" data-duel-player="@Player.Seat">
             <strong>@Player.Name</strong>
+            @if (IsTurnPlayer) { <span class="count">@Text["On turn"]</span> }
             <span class="life">@Text["LP"] <b data-life="@Player.Seat">@Player.Life</b></span>
             @if (Player.Presence == DuelPresence.Reconnecting) { <span class="presence-label">@Text["Reconnecting"]</span> }
             else if (!Player.Online) { <span class="presence-label">@Text["Disconnected"]</span> }
@@ -21,6 +22,12 @@
                     aria-label="@Text[Allows(ZoneType.Banished) ? "Move to banished zone of {0}" : "Banished cards of {0} ({1})", Player.Name, Player.Banished.Length]"
                     @onclick="() => VisitZone.InvokeAsync((Player.Seat, ZoneType.Banished))">@Text["Banished ({0})", Player.Banished.Length]</button>
         </div>
+        <div class="extra-deck-zone" data-duel-target="@Target(ZoneType.ExtraDeck)">
+            <button type="button" class="btn compact @(Allows(ZoneType.ExtraDeck) ? "direct-target" : null)"
+                    disabled="@(Busy && Allows(ZoneType.ExtraDeck))"
+                    aria-label="@Text[Allows(ZoneType.ExtraDeck) ? "Move to Extra Deck of {0}" : "Extra Deck of {0} ({1})", Player.Name, Player.ExtraDeckCount]"
+                    @onclick="() => VisitZone.InvokeAsync((Player.Seat, ZoneType.ExtraDeck))">@Text["Extra Deck ({0})", Player.ExtraDeckCount]</button>
+        </div>
         @if (!Own)
         {
             <div class="opponent-hand" data-duel-target="@Target(ZoneType.Hand)">
@@ -29,7 +36,7 @@
                 @* Retain actionable backs for the instances visible in the opponent's projection. *@
                 @if (Player.Hand.Length != 0)
                 {
-                    <div class="opponent-hand-cards" aria-label="@Text["Opponent Hand"]">
+                    <div class="opponent-hand-cards" tabindex="0" aria-label="@Text["Opponent Hand"]">
                         @foreach (var card in Player.Hand)
                         {
                             @HandCard(card, true)
@@ -59,6 +66,7 @@
             @for (var i = 0; i < cards.Length; i++)
             {
                 <div class="slot @(monsters ? "monster" : "spelltrap")" data-duel-target="@Target(zone, i)"
+                     data-attack-slot="@(monsters ? $"{Player.Seat}:{i}" : null)"
                      data-duel-unavailable="@(cards[i] is null ? "false" : "true")">
                     @FieldSlot(cards[i], zone, i, label, Text[monsters ? "M{0}" : "S{0}", i + 1])
                 </div>
@@ -132,6 +140,9 @@
 
     [Parameter, EditorRequired] public DuelPlayerView Player { get; set; } = default!;
     [Parameter] public bool Own { get; set; }
+    [Parameter] public bool IsTurnPlayer { get; set; }
+    [Parameter] public bool TargetingAttack { get; set; }
+    [Parameter] public EventCallback<Guid?> Attack { get; set; }
     [Parameter, EditorRequired] public Func<(int Seat, ZoneType Zone), bool> TargetAllowed { get; set; } = default!;
     [Parameter, EditorRequired] public Func<(int Seat, ZoneType Zone), string> MovementTargets { get; set; } = default!;
     [Parameter] public bool Busy { get; set; }
@@ -147,17 +158,32 @@
     private RenderFragment HandCard(DuelCardView card, bool opponent) => @<button @key="card.Reference" class="card-btn"
                  data-duel-card="@CardKey(ZoneType.Hand, card)" data-duel-moves="@MovementTargets((Player.Seat, ZoneType.Hand))" aria-pressed="@IsSelected(ZoneType.Hand, card)"
                  @onclick="() => OpenCard.InvokeAsync((Player.Seat, ZoneType.Hand, card.Reference))">
-        <img class="card-img" src="@Image(card)" alt="@(card.Details?.Name ?? Text["Hidden card"])" width="44" height="62"
+        <img class="card-img" src="@Image(card)" alt="@(Text.CardText(card.Details?.Name, card.Details?.NamePt) ?? Text["Hidden card"])" width="44" height="62"
              loading="@(opponent ? "lazy" : "eager")" />
     </button>;
 
     private RenderFragment FieldSlot(DuelCardView? card, ZoneType zone, int slot, string label, string marker) => @<text>
-        @if (card is not null)
+        @if (TargetingAttack && zone == ZoneType.FieldMonster)
+        {
+            if (card is null || card.FaceDown || card.Details?.Type == YuGiOh_Unrestricted.Core.Models.Enums.ECardType.Monster)
+            {
+                <button type="button" class="field-card attack-target" data-attack-target disabled="@Busy"
+                        aria-label="@Text[card is null ? "Direct attack · empty M{0}" : "Attack M{0}", slot + 1]"
+                        @onclick="() => Attack.InvokeAsync(card?.Reference)">
+                    @if (card is null) { <span class="slot-marker">@marker</span> }
+                    else { @FieldArt(card) }
+                </button>
+            }
+            else
+            {
+                <span class="field-card">@FieldArt(card)</span>
+            }
+        }
+        else if (card is not null)
         {
             <button class="card-btn field-card" data-duel-card="@CardKey(zone, card)" data-duel-moves="@MovementTargets((Player.Seat, zone))" aria-pressed="@IsSelected(zone, card)"
                     @onclick="() => OpenCard.InvokeAsync((Player.Seat, zone, card.Reference))">
-                <img class="slot-img @(card.Defense ? "defense" : "")" src="@(card.FaceDown ? CardBack : Image(card))"
-                     alt="@(card.Details?.Name ?? Text["Face-down card"])" width="48" height="67" />
+                @FieldArt(card)
             </button>
         }
         else if (Allows(zone))
@@ -170,6 +196,10 @@
             <span class="slot-marker" aria-hidden="true">@marker</span>
         }
     </text>;
+
+    private RenderFragment FieldArt(DuelCardView card) => @<img class="slot-img @(card.Defense ? "defense" : "")"
+        src="@(card.FaceDown ? CardBack : Image(card))"
+        alt="@(Text.CardText(card.Details?.Name, card.Details?.NamePt) ?? Text["Face-down card"])" width="48" height="67" />;
 
     private static string Image(DuelCardView card) => !string.IsNullOrWhiteSpace(card.Details?.ImageUrl) ? card.Details.ImageUrl : CardBack;
     private bool Allows(ZoneType zone) => TargetAllowed((Player.Seat, zone));

@@ -1,4 +1,5 @@
 using YuGiOh_Unrestricted.Core.Models;
+using YuGiOh_Unrestricted.Core.Models.Enums;
 using YuGiOh_Unrestricted.Core.Services;
 using YuGiOh_Unrestricted.Infrastructure.Security;
 
@@ -14,8 +15,14 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
     private readonly List<DuelPermission> _requests = [];
     private readonly Dictionary<Guid, DuelPlan> _views = [];
     private readonly List<DuelLogEntry> _log = [];
+    private const int ChatCapacity = 100;
+    private readonly Queue<DuelChatMessage> _chat = new();
+    private long _chatNumber;
+    private readonly List<DuelAttack> _attacks = [];
     private readonly Random _random = random ?? Random.Shared;
     private Phase _phase;
+    private DuelSeat? _turnPlayer;
+    private long _turnNumber;
     private string _coin = "";
     private int? _dice;
 
@@ -64,14 +71,47 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
     }
 
     private DuelView Project(DuelSeat viewer, DuelLogEntry[] log) => new(code, Revision, viewer.NextSequence, _phase != Phase.Preparing, _phase == Phase.Finished,
-        viewer.Project(true), Seats.Find(s => s != viewer)?.Project(false), _coin, _dice,
+        viewer.Project(true), ProjectOpponent(viewer), _coin, _dice,
         _requests.Where(r => r.Status == PermissionStatus.Pending).Concat(
             _requests.Where(r => r.Status != PermissionStatus.Pending).TakeLast(12)).Select(r => r.Project(viewer)).ToArray(),
         _views.Select(pair => new SharedView(pair.Key, pair.Value.Actor.Number, pair.Value.Affected.Number,
             pair.Value.Summary, pair.Value.Actor == viewer
                 ? pair.Value.Cards.OrderBy(c => c.HiddenReference).Select(c => c.Details).ToArray() : null)
             { SummaryText = pair.Value.SummaryText }).ToArray(),
-        log, viewer.Generation, viewer.LastCommand, _log.Count);
+        log, viewer.Generation, viewer.LastCommand, _log.Count)
+        {
+            TurnSeat = _turnPlayer?.Number ?? 0, TurnNumber = _turnNumber,
+            Attacks = _attacks.FindAll(attack => attack.ExpiresAt > clock.GetUtcNow()).ToArray(),
+            Chat = _chat.ToArray()
+        };
+
+    public bool SendChat(DuelSeat sender, string? message)
+    {
+        if (_phase != Phase.Active || message is null || message.Length > DuelChatMessage.MaxLength ||
+            string.IsNullOrWhiteSpace(message)) return false;
+        if (_chat.Count == ChatCapacity) _chat.Dequeue();
+        _chat.Enqueue(new(++_chatNumber, sender.Number, sender.Name, message.Trim(), clock.GetUtcNow()));
+        Changed();
+        return true;
+    }
+
+    private DuelPlayerView? ProjectOpponent(DuelSeat viewer)
+    {
+        var opponent = Seats.Find(seat => seat != viewer);
+        if (opponent is null) return null;
+        var authorized = _views.Values.Where(plan => plan.Actor == viewer && plan.Affected == opponent &&
+            plan.Source.Type == ZoneType.Hand && plan.Command.Selection is { Length: 1 } && plan.CardsStillPresent)
+            .Select(plan => plan.Cards[0]).ToHashSet();
+        return opponent.Project(false, authorized, AuthorizedExtra(viewer, opponent));
+    }
+
+    private HashSet<DuelCard> AuthorizedExtra(DuelSeat viewer, DuelSeat controller) =>
+        _views.Values.Where(plan => plan.Actor == viewer && plan.Affected == controller &&
+            plan.Source.Type == ZoneType.ExtraDeck && plan.CardsStillPresent).SelectMany(plan => plan.Cards).ToHashSet();
+
+    private bool HasExtraAccess(DuelPlan plan) =>
+        plan.Command.Action != DuelAction.Move || plan.Source.Type != ZoneType.ExtraDeck || plan.Actor == plan.Affected ||
+        AuthorizedExtra(plan.Actor, plan.Affected).IsSupersetOf(plan.Cards);
 
     public void Changed()
     {
@@ -174,8 +214,17 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
                 _views.Remove(command.Reference);
                 Log(actor, "Ended a shared card view.", new(DuelLogTextId.SharedViewEnded));
                 return Applied(actor);
+            case DuelAction.Attack:
+                return DeclareAttack(actor, command);
+            case DuelAction.EndTurn:
+                if (_turnPlayer != actor || command.TurnNumber != _turnNumber)
+                    return Rejected(actor, "You can only end your current turn.");
+                StartTurn(Seats.Single(seat => seat != actor));
+                return Applied(actor);
             case DuelAction.EndDuel:
                 _phase = Phase.Finished;
+                _chat.Clear();
+                _attacks.Clear();
                 foreach (var seat in Seats)
                 {
                     seat.AllowOpponent = false;
@@ -191,7 +240,7 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
             return Rejected(actor, "That deck is empty.");
         if (plan is null && command.Action == DuelAction.Draw && command.Quantity > 1)
             return Rejected(actor, "There are not enough cards in that deck.");
-        if (plan is null) return Rejected(actor, "The card, zone or target is unavailable for that action.");
+        if (plan is null || !HasExtraAccess(plan)) return Rejected(actor, "The card, zone or target is unavailable for that action.");
         if (plan.Affected == actor) return Apply(plan) ? Applied(actor) : Rejected(actor);
         if (plan.Affected.Connection is null) return Rejected(actor, "The opponent is disconnected.");
         if (command.Action == DuelAction.View && _views.Values.Any(p => p.Actor == actor && p.SameAction(plan)))
@@ -221,17 +270,22 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
                 return Rejected(actor, "Choose an available deck you own before starting.");
             var entries = selectedDeck.Cards;
             var total = DeckRules.TotalCards(selectedDeck);
-            if (entries.Count is 0 or > DeckRules.MaxCards || total is < 1 or > DeckRules.MaxCards || entries.Any(entry =>
-                    entry.Count is < 1 or > DeckRules.MaxCopiesPerCard || entry.Card is null ||
+            var extraTotal = DeckRules.TotalCards(selectedDeck, extra: true);
+            if (total is < 1 or > DeckRules.MaxCards || entries.Any(entry =>
+                    entry.Count < 1 || (!entry.IsExtra && entry.Count > DeckRules.MaxCopiesPerCard) || entry.Card is null ||
                     entry.CardId == Guid.Empty || entry.Card.Id != entry.CardId || entry.DeckId != selectedDeck.Id) ||
-                entries.Select(entry => entry.CardId).Distinct().Count() != entries.Count)
+                entries.Select(entry => (entry.CardId, entry.IsExtra)).Distinct().Count() != entries.Count)
                 return Rejected(actor, "Choose a complete deck with 1–50 cards and at most 3 copies of each card.");
+            if (extraTotal > DeckRules.MaxExtraCards)
+                return Rejected(actor, "The Extra Deck allows at most 15 cards.");
 
             var cards = new List<DuelCard?>((int)total);
+            var extra = new List<DuelCard?>((int)extraTotal);
             foreach (var entry in entries)
                 for (var copy = 0; copy < entry.Count; copy++)
-                    cards.Add(DuelCard.FromCatalog(entry.Card, actor.Number));
+                    (entry.IsExtra ? extra : cards).Add(DuelCard.FromCatalog(entry.Card, actor.Number));
             actor.Zones[ZoneType.Deck].LoadDeck(cards);
+            actor.Zones[ZoneType.ExtraDeck].LoadDeck(extra);
             actor.SelectedDeckId = selectedDeck.Id;
             actor.Ready = false;
             return Applied(actor);
@@ -246,9 +300,56 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
             actor.Ready = true;
             _phase = Phase.Active;
             Log(actor, "The duel started and both decks were shuffled.", new(DuelLogTextId.Started));
+            StartTurn(Seats[_random.Next(Seats.Count)]);
         }
         else actor.Ready = true;
         return Applied(actor);
+    }
+
+    private void StartTurn(DuelSeat player)
+    {
+        _turnPlayer = player;
+        _turnNumber++;
+        Log(player, $"Started turn {_turnNumber}.", new(DuelLogTextId.TurnStarted) { TurnNumber = _turnNumber });
+    }
+
+    private DuelResult DeclareAttack(DuelSeat actor, DuelCommand command)
+    {
+        if (_turnPlayer != actor || command.TurnNumber != _turnNumber)
+            return Rejected(actor, "You can only attack during your current turn.");
+        var attackerSlot = FindMonsterSlot(actor, command.Reference, owner: true);
+        if (attackerSlot < 0 || actor.Zones[ZoneType.FieldMonster].Cards[attackerSlot] is not
+            { FaceDown: false, Defense: false, Details.Type: ECardType.Monster })
+            return Rejected(actor, "Choose your own face-up monster in attack position.");
+
+        var opponent = Seats.Single(seat => seat != actor);
+        int? targetSlot = null;
+        if (command.AttackTarget is { } reference)
+        {
+            var slot = FindMonsterSlot(opponent, reference, owner: false);
+            // A face-down card in a monster slot is eligible without consulting its private type.
+            if (slot < 0 || opponent.Zones[ZoneType.FieldMonster].Cards[slot] is
+                { FaceDown: false, Details.Type: not ECardType.Monster })
+                return Rejected(actor, "That attack target is unavailable.");
+            targetSlot = slot;
+        }
+
+        var now = clock.GetUtcNow();
+        _attacks.RemoveAll(attack => attack.ExpiresAt <= now);
+        _attacks.Add(new(actor.Number, attackerSlot, opponent.Number, targetSlot, now.AddSeconds(5)));
+        var targetName = targetSlot is { } index ? $"{opponent.Name}'s M{index + 1}" : opponent.Name;
+        var action = targetSlot is null ? "a direct attack" : "an attack";
+        Log(actor, $"Declared {action} from M{attackerSlot + 1} against {targetName}.",
+            new(DuelLogTextId.AttackDeclared) { AttackerSlot = attackerSlot, TargetPlayer = opponent.Name, TargetSlot = targetSlot });
+        return Applied(actor);
+    }
+
+    private static int FindMonsterSlot(DuelSeat player, Guid reference, bool owner)
+    {
+        var cards = player.Zones[ZoneType.FieldMonster].Cards;
+        for (var slot = 0; slot < cards.Count; slot++)
+            if (cards[slot]?.ReferenceFor(owner, ZoneType.FieldMonster) == reference) return slot;
+        return -1;
     }
 
     private static bool CanReady(DuelSeat actor) => !actor.Ready && actor.SelectedDeckId is not null && actor.Zones[ZoneType.Deck].Cards.Count > 0;
@@ -294,7 +395,7 @@ internal sealed class DuelState(string code, TimeProvider clock, Random? random 
 
     private bool Apply(DuelPlan plan)
     {
-        if (!plan.IsCurrent) return false;
+        if (!plan.IsCurrent || !HasExtraAccess(plan)) return false;
         var cmd = plan.Command;
         var card = plan.Cards.FirstOrDefault();
         switch (cmd.Action)

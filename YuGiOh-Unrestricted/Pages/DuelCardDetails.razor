@@ -4,18 +4,18 @@
 <article class="duel-card-detail">
     @if (!string.IsNullOrWhiteSpace(Card.ImageUrl))
     {
-        <img class="inspector-art" src="@Card.ImageUrl" alt="@Card.Name" width="240" height="336" />
+        <img class="inspector-art" src="@Card.ImageUrl" alt="@Text.CardText(Card.Name, Card.NamePt)" width="240" height="336" />
     }
-    <h3>@Card.Name</h3>
+    <h3>@Text.CardText(Card.Name, Card.NamePt)</h3>
     @if (Card.Type is { } type && Enum.IsDefined(type))
     {
         <p class="muted duel-card-type">@Text[type.ToString()]</p>
     }
     <CardAttributes Attack="Card.Attack" Defense="Card.Defense" Level="Card.Level" Type="Card.Type"
-                    Race="@Card.Race" Attribute="@Card.Attribute" />
-    @if (!string.IsNullOrWhiteSpace(Card.Description))
+                    Race="@Card.Race" Attribute="@Card.Attribute" HasEffect="Card.HasEffect" />
+    @if (Text.CardText(Card.Description, Card.DescriptionPt) is { Length: > 0 } description)
     {
-        <p class="description">@Card.Description</p>
+        <p class="description">@description</p>
     }
 </article>
 

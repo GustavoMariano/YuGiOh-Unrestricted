@@ -96,6 +96,7 @@
 .zone-list li { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; padding: .25rem .25rem .25rem 0; }
 .banished-thumb { inline-size: 28px; block-size: 39px; object-fit: contain; margin-inline-end: .35rem; }
 .banished-zone > .btn { border-color: #80647e; }
+.extra-deck-zone > .btn { border-color: #647e80; }
 .permissions { margin: .55rem .65rem; font-size: .83rem; }
 .permissions legend { padding: 0; font-weight: 700; margin-block-end: .2rem; }
 .consent { padding: .4rem 0; font-size: .82rem; font-weight: 500; }
@@ -130,11 +131,33 @@
 .log-pages .btn { flex: 1 1 auto; }
 
 .board {
+    position: relative;
     background: linear-gradient(145deg, #142535, #101b29 60%, #182234);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: clamp(.35rem, .75vw, .75rem);
     box-shadow: var(--shadow);
+}
+.duel-attack-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.duel-attack-highlight {
+    position: absolute;
+    border-radius: .35rem;
+    box-shadow: inset 0 0 0 3px var(--gold-bright), 0 0 .65rem var(--gold);
+}
+.duel-attack-arrow {
+    position: absolute;
+    height: 0;
+    border-top: 3px solid var(--gold-bright);
+    filter: drop-shadow(0 1px 2px #000);
+    transform-origin: left center;
+}
+.duel-attack-arrow::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: -8px;
+    border-block: 7px solid transparent;
+    border-left: 12px solid var(--gold-bright);
 }
 .player { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--slot-gap); min-inline-size: 0; }
 .me { color: var(--own); }
@@ -150,6 +173,44 @@
 }
 .player-label, .life-control, .opponent-hand { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .45rem; min-inline-size: 0; }
 .player-label strong { overflow-wrap: anywhere; }
+.player-label.turn-player .count { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.duel-turn { justify-content: space-between; margin-block-end: .35rem; }
+.duel-turn strong { overflow-wrap: anywhere; }
+.battle-page:has(.duel-chat) { padding-block-end: 3rem; }
+.duel-chat {
+    position: fixed;
+    z-index: 14;
+    inset-inline-end: max(.6rem, env(safe-area-inset-right));
+    inset-block-end: max(.6rem, env(safe-area-inset-bottom));
+    inline-size: min(22rem, calc(100% - 1.2rem));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: .35rem;
+    pointer-events: none;
+}
+.duel-chat-toggle, .duel-chat-panel { pointer-events: auto; box-shadow: var(--shadow); }
+.duel-chat-panel {
+    inline-size: 100%;
+    padding: .55rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface-raised);
+}
+.duel-chat-messages {
+    max-block-size: min(18rem, 40dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin: 0 0 .45rem;
+    padding: 0 .2rem;
+    list-style: none;
+}
+.duel-chat-messages li { padding: .3rem 0; overflow-wrap: anywhere; }
+.duel-chat-message-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .4rem; }
+.duel-chat-message-heading time { font-size: .8rem; }
+.duel-chat-messages p { margin: .15rem 0 0; white-space: pre-wrap; }
+.duel-chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; }
+.duel-chat-form input { min-inline-size: 0; }
 .life {
     display: inline-flex;
     align-items: baseline;
@@ -173,8 +234,8 @@
 }
 .card-btn { display: grid; place-items: center; border: 0; background: transparent; padding: 0; cursor: pointer; min-inline-size: 0; }
 .card-btn:focus-visible { outline-offset: -1px; }
-.opponent-hand-cards .card-btn { flex: 0 0 27px; min-block-size: 34px; }
-.opponent-hand-cards img { inline-size: 20px; block-size: 28px; object-fit: contain; border-radius: 2px; }
+.opponent-hand-cards .card-btn { flex: 0 0 calc(27px * var(--hand-scale)); min-block-size: calc(34px * var(--hand-scale)); }
+.opponent-hand-cards img { inline-size: calc(20px * var(--hand-scale)); block-size: auto; aspect-ratio: 5 / 7; object-fit: contain; border-radius: 2px; }
 .row { display: grid; grid-template-columns: minmax(0, 1.03fr) repeat(5, minmax(0, 1fr)) minmax(0, 1.04fr); gap: var(--slot-gap); }
 .slot, .deck, .graveyard, .field-magic, .row-label {
     display: grid;
@@ -221,6 +282,9 @@
     overflow: clip;
 }
 .field-card:hover { background: #ffffff14; }
+.field-card.attack-target { box-shadow: inset 0 0 0 2px var(--gold); background: #493b24; color: var(--gold-bright); }
+.field-card.attack-target:hover:not(:disabled) { background: #644e2b; }
+.field-card.attack-target:focus-visible { outline-offset: -4px; }
 .slot-img {
     position: absolute;
     inset: 50% auto auto 50%;
@@ -240,9 +304,10 @@
 .hand { border-block-start: 1px solid var(--border-subtle); margin-block-start: .12rem; padding-block-start: .3rem; }
 .hand-header { display: flex; align-items: center; justify-content: space-between; gap: .35rem; flex-wrap: wrap; }
 .hand-header h3 { font-size: .84rem; display: flex; align-items: center; gap: .3rem; }
+.battle-page { --hand-scale: 1.4; }
 .hand-cards { display: flex; gap: .55rem; overflow: auto; padding: .4rem 3px; margin-block-start: .17rem; }
 .hand-cards .card-btn { flex: 0 0 auto; }
-.hand-cards .card-img { inline-size: clamp(56px, 8dvh, 84px); block-size: auto; aspect-ratio: 5 / 7; object-fit: contain; border-radius: 3px; }
+.hand-cards .card-img { inline-size: calc(clamp(56px, 8dvh, 84px) * var(--hand-scale)); block-size: auto; aspect-ratio: 5 / 7; object-fit: contain; border-radius: 3px; }
 .duel-selection { margin-bottom: .35rem; }
 .duel-selection select, .duel-quantity input { min-block-size: 34px; padding: .24rem .4rem; }
 .duel-quantity input { inline-size: 4.15rem; }
@@ -308,5 +373,8 @@
     .center-controls { padding-block: .2rem; }
     .board { padding: .35rem; }
     .duel-rail.rail-open { max-block-size: 81dvh; }
-    .hand-cards .card-img { inline-size: clamp(48px, 13dvh, 62px); }
+    .hand-cards .card-img { inline-size: calc(clamp(48px, 13dvh, 62px) * var(--hand-scale)); }
+}
+@media (pointer: coarse), (max-width: 36rem) {
+    .battle-page { --hand-scale: 1.2; }
 }

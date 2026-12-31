@@ -42,6 +42,8 @@ public sealed class DuelTextTests
             {
                 LifeBefore = 8000, LifeAfter = 7900, Roll = 3, Count = 2, Zone = ZoneType.FieldSpellTrap,
                 Action = DuelAction.Move, FaceDown = false,
+                TurnNumber = 2,
+                AttackerSlot = 0, TargetSlot = 2, TargetPlayer = "Sam",
                 Summary = new("Yuki") { Zone = ZoneType.Hand, DestinationPlayer = "Sam", DestinationZone = ZoneType.Graveyard }
             };
             var entry = Entry("fallback", data);

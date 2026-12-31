@@ -17,6 +17,15 @@ public sealed class UiText
     public static UiText In(string? language) => language == "pt-BR" ? Portuguese : English;
     public string Language => culture.Name;
 
+    public string? CardText(string? english, string? portuguese)
+    {
+        var primary = Language == "pt-BR" ? portuguese : english;
+        var fallback = Language == "pt-BR" ? english : portuguese;
+        return !string.IsNullOrWhiteSpace(primary) ? primary : fallback;
+    }
+
+    public string CatalogValue(string value) => Resource("Catalog.Value." + value.ToUpperInvariant()) ?? value;
+
     internal string? Resource(string key, params object?[] args)
     {
         var format = Translations.GetString(key, culture);

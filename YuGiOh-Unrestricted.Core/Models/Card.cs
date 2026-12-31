@@ -17,5 +17,8 @@ public class Card
     public string? Attribute { get; set; }
 
     public string Description { get; set; } = string.Empty;
+    public string? NamePt { get; set; }
+    public string? DescriptionPt { get; set; }
+    public bool HasEffect { get; set; }
     public string ImageUrl { get; set; } = string.Empty;
 }

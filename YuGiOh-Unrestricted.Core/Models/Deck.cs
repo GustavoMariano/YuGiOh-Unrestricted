@@ -19,4 +19,5 @@ public class DeckCard
     public Card Card { get; set; } = default!;
     public int Count { get; set; } = 1;
     public int Position { get; set; }
+    public bool IsExtra { get; set; }
 }

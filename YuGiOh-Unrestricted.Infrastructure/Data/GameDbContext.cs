@@ -42,6 +42,7 @@ public class GameDbContext : DbContext
         });
 
         var card = modelBuilder.Entity<Card>();
+        card.Property(c => c.HasEffect).HasDefaultValue(false);
         card.HasIndex(c => c.CardId).IsUnique().HasFilter("CardId > 0");
         card.ToTable(t =>
         {
@@ -54,7 +55,8 @@ public class GameDbContext : DbContext
         var entry = modelBuilder.Entity<DeckCard>();
         entry.HasOne(dc => dc.Card).WithMany().HasForeignKey(dc => dc.CardId).OnDelete(DeleteBehavior.Restrict);
         entry.HasOne(dc => dc.Deck).WithMany(d => d.Cards).HasForeignKey(dc => dc.DeckId).OnDelete(DeleteBehavior.Cascade);
-        entry.HasIndex(dc => new { dc.DeckId, dc.CardId }).IsUnique();
+        entry.Property(dc => dc.IsExtra).HasDefaultValue(false);
+        entry.HasIndex(dc => new { dc.DeckId, dc.CardId, dc.IsExtra }).IsUnique();
         entry.ToTable(t => t.HasCheckConstraint("CK_DeckCards_Count", "typeof(Count) = 'integer' AND Count BETWEEN 1 AND 2147483647"));
 
         var match = modelBuilder.Entity<Match>();

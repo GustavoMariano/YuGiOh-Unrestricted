@@ -33,11 +33,12 @@ internal sealed class DuelCard(Guid catalogId, int originSeat, CardDetails detai
 
     public static DuelCard FromCatalog(Card card, int originSeat) => new(card.Id, originSeat, new CardDetails(
         card.Name, card.Description, card.ImageUrl, card.Attack, card.Defense, card.Level)
-        { Type = card.Type, Race = card.Race, Attribute = card.Attribute });
+        { Type = card.Type, Race = card.Race, Attribute = card.Attribute, NamePt = card.NamePt,
+            DescriptionPt = card.DescriptionPt, HasEffect = card.HasEffect });
 
     public bool IsPublic(ZoneType zone) => zone switch
     {
-        ZoneType.Deck => false,
+        ZoneType.Deck or ZoneType.ExtraDeck => false,
         ZoneType.Hand => Revealed,
         ZoneType.Banished => true,
         _ => !FaceDown && Revealed
@@ -88,7 +89,7 @@ internal sealed class DuelZone(ZoneType type)
         if (field) destination._cards[slot] = card;
         else destination._cards.Insert(insertion, card);
         if (sameZone && !field) card.SetReferences(references);
-        else card.SetState(destination.Type == ZoneType.Deck || (field && faceDown), field && defense,
+        else card.SetState(destination.Type is ZoneType.Deck or ZoneType.ExtraDeck || (field && faceDown), field && defense,
             destination.Type is ZoneType.Graveyard or ZoneType.Banished || (field && !faceDown), references);
         Revision++;
         if (!sameZone) destination.Revision++;
@@ -128,7 +129,7 @@ internal sealed class DuelZone(ZoneType type)
         for (var i = 0; i < cards.Length; i++)
         {
             if (sameZone) cards[i].SetReferences(references[i]);
-            else cards[i].SetState(destination.Type == ZoneType.Deck, false,
+            else cards[i].SetState(destination.Type is ZoneType.Deck or ZoneType.ExtraDeck, false,
                 destination.Type is ZoneType.Graveyard or ZoneType.Banished, references[i]);
         }
         Revision++;
@@ -159,11 +160,19 @@ internal sealed class DuelZone(ZoneType type)
         Revision++;
     }
 
-    public DuelCardView[] ProjectCards(bool owner)
+    public DuelCardView[] ProjectCards(bool owner, IReadOnlySet<DuelCard>? privatelyVisible = null)
     {
-        var cards = Cards.OfType<DuelCard>().Select(c => c.Project(owner, Type));
+        var visible = Cards.OfType<DuelCard>();
+        if (!owner && Type == ZoneType.ExtraDeck)
+            visible = visible.Where(card => privatelyVisible?.Contains(card) == true);
+        var cards = visible.Select(card =>
+        {
+            var projected = card.Project(owner, Type);
+            // Keep the opaque reference and public reveal flag even during private inspection.
+            return privatelyVisible?.Contains(card) == true ? projected with { Details = card.Details, FaceDown = false } : projected;
+        });
         // Opponent hand/deck selectors must never encode the underlying order.
-        return (!owner && (Type is ZoneType.Deck or ZoneType.Hand) ? cards.OrderBy(c => c.Reference) : cards).ToArray();
+        return (!owner && (Type is ZoneType.Deck or ZoneType.Hand or ZoneType.ExtraDeck) ? cards.OrderBy(c => c.Reference) : cards).ToArray();
     }
 
     public DuelCardView?[] ProjectSlots(bool owner) => Cards.Select(c => c?.Project(owner, Type)).ToArray();
@@ -191,15 +200,20 @@ internal sealed class DuelSeat(int number, Guid userId, string name)
         [ZoneType.FieldMonster] = new(ZoneType.FieldMonster),
         [ZoneType.FieldSpellTrap] = new(ZoneType.FieldSpellTrap),
         [ZoneType.FieldMagic] = new(ZoneType.FieldMagic),
-        [ZoneType.Banished] = new(ZoneType.Banished)
+        [ZoneType.Banished] = new(ZoneType.Banished),
+        [ZoneType.ExtraDeck] = new(ZoneType.ExtraDeck)
     };
 
-    public DuelPlayerView Project(bool owner) => new(Number, Name, Connection is not null, Life, Ready, AllowOpponent,
-        Zones[ZoneType.Hand].ProjectCards(owner), Zones[ZoneType.Deck].ProjectCards(owner),
+    public DuelPlayerView Project(bool owner, IReadOnlySet<DuelCard>? privatelyVisibleHand = null,
+        IReadOnlySet<DuelCard>? privatelyVisibleExtra = null) =>
+        new(Number, Name, Connection is not null, Life, Ready, AllowOpponent,
+        Zones[ZoneType.Hand].ProjectCards(owner, privatelyVisibleHand), Zones[ZoneType.Deck].ProjectCards(owner),
         Zones[ZoneType.Graveyard].ProjectCards(owner), Zones[ZoneType.FieldMonster].ProjectSlots(owner),
         Zones[ZoneType.FieldSpellTrap].ProjectSlots(owner), Zones[ZoneType.FieldMagic].ProjectSlots(owner)[0],
         Connection is not null ? DuelPresence.Connected : ReconnectUntil is not null ? DuelPresence.Reconnecting : DuelPresence.Disconnected)
     {
-        Banished = Zones[ZoneType.Banished].ProjectCards(owner)
+        Banished = Zones[ZoneType.Banished].ProjectCards(owner),
+        ExtraDeck = Zones[ZoneType.ExtraDeck].ProjectCards(owner, privatelyVisibleExtra),
+        ExtraDeckCount = Zones[ZoneType.ExtraDeck].Cards.Count
     };
 }

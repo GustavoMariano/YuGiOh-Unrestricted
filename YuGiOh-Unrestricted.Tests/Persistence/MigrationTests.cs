@@ -16,7 +16,9 @@ public class MigrationTests
         "20261218032953_SecureAccountSessions",
         "20261218062843_EnforceDataIntegrity",
         "20261218171644_TrackDuelLifecycle",
-        "20261221024323_AdminCatalogMetadata"
+        "20261221024323_AdminCatalogMetadata",
+        "20261229084600_CatalogEffectsAndTranslations",
+        "20261229085941_AddExtraDeck"
     ];
 
     [Fact]
@@ -28,7 +30,7 @@ public class MigrationTests
         var user = Guid.NewGuid();
         var room = Guid.NewGuid();
         var participant = Guid.NewGuid();
-        await db.GetService<IMigrator>().MigrateAsync(Migrations[^3], stop);
+        await db.GetService<IMigrator>().MigrateAsync(Migrations[5], stop);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO Users (Id, Nickname, PasswordHash, CredentialVersion, RequiresPasswordReset)
             VALUES ({user}, 'Legacy synthetic player', '', {Guid.NewGuid()}, 0);
@@ -44,7 +46,7 @@ public class MigrationTests
         Assert.Equal(participant, seat.Id);
         Assert.Equal(user, seat.UserId);
         Assert.Equal(2, seat.Seat);
-        await db.GetService<IMigrator>().MigrateAsync(Migrations[^3], stop);
+        await db.GetService<IMigrator>().MigrateAsync(Migrations[5], stop);
         await db.Database.MigrateAsync(stop);
         Assert.Equal(MatchRuntimeStatus.Unknown, (await db.Matches.AsNoTracking().SingleAsync(stop)).RuntimeStatus);
     }
@@ -55,7 +57,7 @@ public class MigrationTests
         await using var database = new SqliteTestDatabase();
         await using var db = database.CreateContext();
         var stop = TestContext.Current.CancellationToken;
-        await db.GetService<IMigrator>().MigrateAsync(Migrations[^2], stop);
+        await db.GetService<IMigrator>().MigrateAsync(Migrations[6], stop);
         var user = Guid.NewGuid();
         var version = Guid.NewGuid();
         var session = Guid.NewGuid();
@@ -83,6 +85,10 @@ public class MigrationTests
         var entry = await db.DeckCards.Include(item => item.Card).SingleAsync(stop);
         Assert.Equal(copy, entry.Id);
         Assert.Equal(deck, entry.DeckId);
+        Assert.False(entry.IsExtra);
+        Assert.Equal(2, entry.Count);
+        Assert.Equal(0, entry.Position);
+        Assert.Empty(await db.DeckCards.Where(card => card.IsExtra).ToListAsync(stop));
         Assert.Equal(card, entry.Card.Id);
         Assert.Equal(99, entry.Card.CardId);
         Assert.Equal(-1, entry.Card.Attack);

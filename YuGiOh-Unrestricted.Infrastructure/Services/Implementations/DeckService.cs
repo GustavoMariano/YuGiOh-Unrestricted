@@ -13,7 +13,9 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
         return await db.Decks.AsNoTracking().Where(deck => deck.UserId == userId).OrderBy(deck => deck.Name)
-            .Select(deck => new DeckSummary(deck.Id, deck.Name, deck.Cards.Sum(entry => (long)entry.Count)))
+            .Select(deck => new DeckSummary(deck.Id, deck.Name,
+                deck.Cards.Where(entry => !entry.IsExtra).Sum(entry => (long)entry.Count),
+                deck.Cards.Where(entry => entry.IsExtra).Sum(entry => (long)entry.Count)))
             .ToListAsync(cancellationToken);
     }
 
@@ -97,7 +99,7 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
                           from card in catalog.DefaultIfEmpty()
                           orderby entry.Id
                           select new { deck, entry, card })
-            .Take(DeckRules.MaxCards + 1).ToListAsync(cancellationToken);
+            .Take(DeckRules.MaxCards + DeckRules.MaxExtraCards + 1).ToListAsync(cancellationToken);
         if (rows.Count == 0) return null;
         var selected = rows[0].deck;
         foreach (var row in rows)
@@ -117,17 +119,17 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
         if (changed == 0) throw new DeckUnavailableException();
     }
 
-    public async Task<bool> AddCopyAsync(Guid userId, Guid deckId, Guid cardId)
+    public async Task<bool> AddCopyAsync(Guid userId, Guid deckId, Guid cardId, bool extra = false)
     {
         await using var db = await contexts.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
         var d = await LoadOwnedCompositionAsync(db, userId, deckId);
-        if (!DeckRules.CanAddCard(d, cardId) || !await db.Cards.AnyAsync(c => c.Id == cardId)) return false;
+        if (!DeckRules.CanAddCard(d, cardId, extra) || !await db.Cards.AnyAsync(c => c.Id == cardId)) return false;
 
-        var dc = d.Cards.FirstOrDefault(x => x.CardId == cardId);
+        var dc = d.Cards.FirstOrDefault(x => x.CardId == cardId && x.IsExtra == extra);
         if (dc == null)
         {
-            dc = new DeckCard { DeckId = deckId, CardId = cardId, Count = 1 };
+            dc = new DeckCard { DeckId = deckId, CardId = cardId, Count = 1, IsExtra = extra };
             db.DeckCards.Add(dc);
         }
         else
@@ -140,13 +142,13 @@ public class DeckService(IDbContextFactory<GameDbContext> contexts) : IDeckServi
         return true;
     }
 
-    public async Task RemoveCopyAsync(Guid userId, Guid deckId, Guid cardId)
+    public async Task RemoveCopyAsync(Guid userId, Guid deckId, Guid cardId, bool extra = false)
     {
         await using var db = await contexts.CreateDbContextAsync();
         await using var transaction = await db.Database.BeginTransactionAsync();
         var d = await LoadOwnedCompositionAsync(db, userId, deckId);
 
-        var dc = d.Cards.FirstOrDefault(x => x.CardId == cardId);
+        var dc = d.Cards.FirstOrDefault(x => x.CardId == cardId && x.IsExtra == extra);
         if (dc == null) return;
 
         dc.Count--;

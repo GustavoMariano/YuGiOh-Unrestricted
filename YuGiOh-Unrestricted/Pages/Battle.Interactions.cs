@@ -9,7 +9,7 @@ public partial class Battle
     private static readonly (ZoneType Zone, string Label)[] GroupDestinations =
     [
         (ZoneType.Hand, "Move group to hand"), (ZoneType.Graveyard, "Move group to graveyard"),
-        (ZoneType.Deck, "Move group to deck"), (ZoneType.Banished, "Banish selected cards")
+        (ZoneType.Deck, "Move group to deck"), (ZoneType.ExtraDeck, "Move group to Extra Deck"), (ZoneType.Banished, "Banish selected cards")
     ];
     private ElementReference battleRoot;
     private IJSObjectReference? gestures;
@@ -40,7 +40,7 @@ public partial class Battle
         view?.Views.FirstOrDefault(item => item.Id == detail.View)?.Cards is { } cards && detail.Index < cards.Length
         ? cards[detail.Index] : null;
     private CardDetails? HoverDetail => selected is null && sharedDetail is null &&
-        (openZone is null || openZone.Value.Zone == ZoneType.Banished) ? FindCard(hoverCard)?.Details : null;
+        (openZone is null || openZone.Value.Zone is ZoneType.Banished or ZoneType.ExtraDeck) ? FindCard(hoverCard)?.Details : null;
 
     private DuelCardView? FindCard((int Seat, ZoneType Zone, Guid Reference)? key) =>
         key is { } current && Player(current.Seat) is { } player
@@ -71,6 +71,7 @@ public partial class Battle
     private bool SetSelection((int Seat, ZoneType Zone, Guid Reference) card)
     {
         if (FindCard(card) is null) return false;
+        attackSource = null;
         selected = card;
         sharedDetail = null;
         placing = false;
@@ -296,7 +297,7 @@ public partial class Battle
             ZoneType.FieldMonster => slot >= 0 && slot < player.Monsters.Length && player.Monsters[slot] is null,
             ZoneType.FieldSpellTrap => slot >= 0 && slot < player.Spells.Length && player.Spells[slot] is null,
             ZoneType.FieldMagic => slot == 0 && player.Field is null,
-            ZoneType.Hand or ZoneType.Deck or ZoneType.Graveyard or ZoneType.Banished => slot == 0,
+            ZoneType.Hand or ZoneType.Deck or ZoneType.ExtraDeck or ZoneType.Graveyard or ZoneType.Banished => slot == 0,
             _ => false
         };
     }

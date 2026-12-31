@@ -18,6 +18,8 @@ builder.Services.AddScoped<DuelCircuitPresence>();
 builder.Services.AddScoped<CircuitHandler>(services => services.GetRequiredService<DuelCircuitPresence>());
 builder.Services.AddControllers();
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("CatalogApi", client => client.Timeout = TimeSpan.FromSeconds(20))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.AddGameAuthentication();
 
 builder.Services.AddDbContextFactory<GameDbContext>((services, opt) =>

@@ -36,7 +36,7 @@ internal static class DuelInvariants
             Assert.NotEqual(x.Card.InstanceId, x.Card.Reference);
             Assert.NotEqual(x.Card.InstanceId, x.Card.HiddenReference);
             Assert.InRange(x.Card.OriginSeat, 1, 2);
-            if (x.Zone.Type == ZoneType.Deck)
+            if (x.Zone.Type is ZoneType.Deck or ZoneType.ExtraDeck)
             {
                 Assert.True(x.Card.FaceDown);
                 Assert.False(x.Card.Revealed);
@@ -59,7 +59,11 @@ internal static class DuelInvariants
             Assert.Equal(self.AllowOpponent, view.Self.AllowOpponent);
             var enemy = state.Seats.Single(s => s != self);
             foreach (var zone in self.Zones.Values) CheckZone(zone, ReadZone(view.Self, zone.Type), owner: true);
-            foreach (var zone in enemy.Zones.Values) CheckZone(zone, ReadZone(view.Opponent!, zone.Type), owner: false);
+            foreach (var zone in enemy.Zones.Values.Where(zone => zone.Type != ZoneType.ExtraDeck))
+                CheckZone(zone, ReadZone(view.Opponent!, zone.Type), owner: false);
+            Assert.Equal(enemy.Zones[ZoneType.ExtraDeck].Cards.Count, view.Opponent!.ExtraDeckCount);
+            if (!view.Views.Any(shared => shared.RequestedBy == self.Number && shared.SummaryText?.Zone == ZoneType.ExtraDeck))
+                Assert.Empty(view.Opponent.ExtraDeck);
             Assert.Equal(Enumerable.Range(1, view.Log.Length).Select(number => (long)number), view.Log.Select(item => item.Number));
             Assert.Equal(view.Log, projections.Single(p => p.Self.Seat == enemy.Number).Log);
             Assert.All(view.Requests, request =>
@@ -109,6 +113,7 @@ internal static class DuelInvariants
     private static DuelCardView?[] ReadZone(DuelPlayerView view, ZoneType zone) => zone switch
     {
         ZoneType.Deck => view.Deck,
+        ZoneType.ExtraDeck => view.ExtraDeck,
         ZoneType.Hand => view.Hand,
         ZoneType.Graveyard => view.Graveyard,
         ZoneType.Banished => view.Banished,

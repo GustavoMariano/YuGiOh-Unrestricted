@@ -108,7 +108,8 @@ public class PerformanceContractTests
             Assert.Equal(DuelStatus.Applied, result.Status);
         }
 
-        var update = await duel.B.WaitForView(view => view.LogThrough == 41);
+        var expectedThrough = initial.Log.Length + 40;
+        var update = await duel.B.WaitForView(view => view.LogThrough == expectedThrough);
         Assert.Equal(24, update.Log.Length);
         Assert.All(update.Opponent!.Deck, card => Assert.Null(card.Details));
         var history = new DuelLogBuffer();
@@ -122,7 +123,7 @@ public class PerformanceContractTests
         history.Observe(update.LogThrough, update.Log);
         Assert.False(history.HasGap);
         Assert.Equal((await duel.B.Sync()).Log, history.Entries);
-        Assert.Equal(Enumerable.Range(1, 41).Select(i => (long)i), history.Entries.Select(item => item.Number));
+        Assert.Equal(Enumerable.Range(1, expectedThrough).Select(i => (long)i), history.Entries.Select(item => item.Number));
 
         await Assert.ThrowsAsync<HubException>(() => duel.B.Connection.InvokeAsync<DuelLogRange>("ReadLog", -1L, Stop));
         await Assert.ThrowsAsync<HubException>(() => duel.Outsider.Connection.InvokeAsync<DuelLogRange>("ReadLog", 0L, Stop));

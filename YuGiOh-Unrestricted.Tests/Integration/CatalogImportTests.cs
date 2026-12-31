@@ -11,6 +11,7 @@ using YuGiOh_Unrestricted.Core.Models.Enums;
 using YuGiOh_Unrestricted.Infrastructure.Data;
 using YuGiOh_Unrestricted.Infrastructure.Services.Implementations;
 using YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
+using YuGiOh_Unrestricted.Localization;
 
 namespace YuGiOh_Unrestricted.Tests.Integration;
 
@@ -18,6 +19,128 @@ public sealed class CatalogImportTests
 {
     private static CancellationToken Stop => TestContext.Current.CancellationToken;
     private const string Basic = """{"data":[{"id":700,"name":"Test card","type":"Normal Monster"}]}""";
+
+    [Fact]
+    public async Task ImportsClassifyByExactMarkersAndLinkPortugueseWithoutInserting()
+    {
+        await using var host = new ApplicationTests.TestHost();
+        await host.MigrateAsync(Stop);
+        using var browser = host.CreateHttpsClient();
+        await GrantAdmin(host, browser);
+        var token = await Token(browser);
+        await Import(browser, """
+            {"data":[{"id":700,"name":"Blue Card","type":"Fusion Monster","frameType":"effect","desc":"English text"},
+             {"id":701,"name":"Fine","type":"Effect Monster"},
+             {"id":702,"name":"Ordinary XYZ","type":"XYZ Monster","frameType":"xyz"},
+             {"id":703,"name":"Other monster","type":"Fusion Monster","frameType":"effect_pendulum"},
+             {"id":704,"name":"A Spell","type":"Spell Card","frameType":"effect"}]}
+            """, token);
+        using var req = Request(new StringContent("""
+            {"data":[{"id":700,"name":"Carta Azul"},{"id":999,"name":"Não cadastrar"}]}
+            """, Encoding.UTF8, "application/json"), token, null);
+        req.Headers.Add("X-Catalog-Language", "pt-BR");
+        using var res = await browser.SendAsync(req, Stop);
+        var translated = (await res.Content.ReadFromJsonAsync<CatalogImportResult>(Stop))!;
+        Assert.Equal((0, 1, 1), (translated.Inserted, translated.Updated, translated.NotFound));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var svc = scope.ServiceProvider.GetRequiredService<ICardService>();
+        var monster = await svc.FilterPageAsync(ECardType.Monster, null, new(CardSort.Name, null, null, true), 0, Stop);
+        Assert.Equal(["Blue Card", "Fine"], monster.Items.Select(c => c.Name));
+        var all = await svc.FilterPageAsync(null, null, new(CardSort.Name, null, null, false), 0, Stop);
+        Assert.Equal(["Ordinary XYZ", "Other monster", "A Spell"], all.Items.Select(c => c.Name));
+        var found = await svc.FilterPageAsync(null, "BLUE", new(CardSort.Name, null, null, Portuguese: true), 0, Stop);
+        Assert.Equal("Carta Azul", Assert.Single(found.Items).Name);
+        var fromPortuguese = Assert.Single(await svc.SearchAsync(null, "carta azul"));
+        Assert.Equal("Blue Card", fromPortuguese.Name);
+        Assert.Equal("English text", UiText.In("pt-BR").CardText(fromPortuguese.Description, fromPortuguese.DescriptionPt));
+        await Import(browser, """{"data":[{"id":700,"name":"Blue Card","type":"Fusion Monster","frameType":"fusion"}]}""", token);
+        Assert.False((await svc.GetCardAsync(fromPortuguese.Id))!.HasEffect);
+    }
+
+    [Fact]
+    public async Task AdministrativeRefreshUpdatesExistingCardsAndHandlesMissingAndFailedResponses()
+    {
+        using var api = new FakeCatalog();
+        await using var host = new ApplicationTests.TestHost
+        {
+            AdditionalServices = services => services.AddHttpClient("CatalogApi").ConfigurePrimaryHttpMessageHandler(() => api)
+        };
+        await host.MigrateAsync(Stop);
+        using var browser = host.CreateHttpsClient();
+        using var denied = await browser.PostAsync("/import-cards/refresh/full", null, Stop);
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        await GrantAdmin(host, browser);
+        using var missingToken = await browser.PostAsync("/import-cards/refresh/full", null, Stop);
+        Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
+        var token = await Token(browser);
+        await Import(browser, """
+            {"data":[{"id":700,"name":"Keep name","type":"Normal Monster","atk":0,"def":200,"race":"Dragon",
+              "card_images":[{"image_url":"https://example.org/old.png"}]},
+             {"id":701,"name":"Keep missing card","type":"Normal Monster","desc":"Keep this text"}]}
+            """, token);
+        Assert.Empty(api.Urls);
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GameDbContext>();
+        var original = await db.Cards.AsNoTracking().SingleAsync(c => c.CardId == 700, Stop);
+        var user = await db.Users.AsNoTracking().SingleAsync(Stop);
+        db.Decks.Add(new Deck { UserId = user.Id, Cards = [new DeckCard { CardId = original.Id }] });
+        await db.SaveChangesAsync(Stop);
+
+        var partial = await Refresh("missing");
+        Assert.Equal(new CatalogRefreshResult(2, 1, 0, 1, 0), partial);
+        Assert.Contains(api.Urls, url => url.EndsWith("?id=700", StringComparison.Ordinal));
+        var filled = await db.Cards.AsNoTracking().SingleAsync(c => c.CardId == 700, Stop);
+        Assert.Equal(("Keep name", "New EN text", "Nome PT", "Texto PT"), (filled.Name, filled.Description, filled.NamePt, filled.DescriptionPt));
+        Assert.Equal(original.ImageUrl, filled.ImageUrl);
+
+        Assert.Equal(new CatalogRefreshResult(2, 1, 0, 1, 0), await Refresh("full"));
+        var full = await db.Cards.AsNoTracking().SingleAsync(c => c.CardId == 700, Stop);
+        Assert.Equal(("New EN", "https://example.org/updated.png", 1700, 200, "Dragon", true),
+            (full.Name, full.ImageUrl, full.Attack, full.Defense, full.Race, full.HasEffect));
+        Assert.Equal(original.Id, full.Id);
+        Assert.Equal(original.Id, await db.DeckCards.Select(entry => entry.CardId).SingleAsync(Stop));
+        Assert.Equal(2, await db.Cards.CountAsync(Stop));
+        Assert.Equal(new CatalogRefreshResult(2, 0, 1, 1, 0), await Refresh("full"));
+        api.Fail = true;
+        Assert.Equal(new CatalogRefreshResult(2, 0, 0, 0, 2), await Refresh("full"));
+        Assert.Equal("New EN", await db.Cards.Where(c => c.CardId == 700).Select(c => c.Name).SingleAsync(Stop));
+        await db.Users.ExecuteUpdateAsync(set => set.SetProperty(u => u.IsAdmin, false), Stop);
+        var before = api.Urls.Count;
+        using var revoked = await browser.PostAsync("/import-cards/refresh/full", null, Stop);
+        Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
+        Assert.Equal(before, api.Urls.Count);
+
+        async Task<CatalogRefreshResult?> Refresh(string mode)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/import-cards/refresh/" + mode);
+            request.Headers.Add("RequestVerificationToken", token);
+            using var reply = await browser.SendAsync(request, Stop);
+            Assert.Equal(HttpStatusCode.OK, reply.StatusCode);
+            return await reply.Content.ReadFromJsonAsync<CatalogRefreshResult>(Stop);
+        }
+    }
+
+    private sealed class FakeCatalog : HttpMessageHandler
+    {
+        public List<string> Urls { get; } = [];
+        public bool Fail { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            Urls.Add(url);
+            Assert.StartsWith("https://db.ygoprodeck.com/api/v7/cardinfo.php?id=", url);
+            var json = url.Contains("language=pt", StringComparison.Ordinal)
+                ? """{"data":[{"id":700,"name":"Nome PT","desc":"Texto PT"}]}"""
+                : """
+                  {"data":[{"id":700,"name":"New EN","desc":"New EN text","type":"Effect Monster","atk":1700,"def":null,
+                    "card_images":[{"image_url":"https://example.org/updated.png"}]},{"id":999,"name":"No insert","type":"Token"}]}
+                  """;
+            return Task.FromResult(new HttpResponseMessage(Fail ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK)
+            { Content = new StringContent(json, Encoding.UTF8, "application/json") });
+        }
+    }
 
     [Fact]
     public async Task DirectRequestsRequireAValidSessionAdminPrivilegeAndAntiforgery()

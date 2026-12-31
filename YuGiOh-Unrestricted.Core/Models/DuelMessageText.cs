@@ -23,7 +23,9 @@ public enum DuelLogTextId
     SharedViewOpened = 16,
     SharedViewEnded = 17,
     SharedViewChanged = 18,
-    ActionCompleted = 19
+    ActionCompleted = 19,
+    TurnStarted = 20,
+    AttackDeclared = 21
 }
 
 // Describes only facts already present in the public English action summary.
@@ -41,6 +43,12 @@ public sealed record DuelSummaryText(string Player)
 
 public sealed record DuelLogText(DuelLogTextId Id)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AttackerSlot { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? TargetSlot { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? TurnNumber { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TargetPlayer { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

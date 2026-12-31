@@ -30,6 +30,11 @@ public static class DuelText
             text.Resource("Duel.Log.TargetLifeChanged", target, before, after),
         DuelLogTextId.LifeChanged when data.LifeBefore is { } before && data.LifeAfter is { } after =>
             text.Resource("Duel.Log.LifeChanged", before, after),
+        DuelLogTextId.TurnStarted when data.TurnNumber is > 0 =>
+            text.Resource("Duel.Log.TurnStarted", data.TurnNumber),
+        DuelLogTextId.AttackDeclared when data.AttackerSlot is { } attacker && data.TargetPlayer is { } defender =>
+            data.TargetSlot is { } slot ? text.Resource("Duel.Log.Attack", attacker + 1, defender, slot + 1)
+                : text.Resource("Duel.Log.DirectAttack", attacker + 1, defender),
         DuelLogTextId.CoinHeads => text.Resource("Duel.Log.Coin", text["Heads"]),
         DuelLogTextId.CoinTails => text.Resource("Duel.Log.Coin", text["Tails"]),
         DuelLogTextId.DiceRolled when data.Roll is >= 1 and <= 6 =>

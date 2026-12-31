@@ -12,7 +12,7 @@
 @inject YuGiOh_Unrestricted.Hubs.Runtime.IMatchRuntime Runtime
 @inject IJSRuntime JS
 
-<div class="battle-page" @ref="battleRoot" data-duel-blocked="@(busy || multiple ? "true" : "false")">
+<div class="battle-page" @ref="battleRoot" data-duel-blocked="@(busy || multiple || attackSource is not null ? "true" : "false")">
     <header class="battle-header">
         <div class="battle-title">
             <h1>@Text["Battle"]</h1>
@@ -142,6 +142,7 @@
                             }
                             <div class="inspector-actions actions">
                                 <DuelCardActions Zone="selection.Zone" Opponent="@(selection.Seat != view.Self.Seat)" Busy="busy"
+                                                 CanAttack="CanAttack(selection)" Attack="() => ChooseAttack(selection)"
                                                  ChooseField="ChooseSlot" Move="MoveTo" Manipulate="action => ChangeCard(selection, action)" />
                                 <button class="btn compact quiet" @onclick="CloseCard">@Text["Close card"]</button>
                             </div>
@@ -162,9 +163,14 @@
                     {
                         var cards = Cards(zonePlayer, area.Zone);
                         var hiddenZone = area.Seat != view.Self.Seat && area.Zone is ZoneType.Hand or ZoneType.Deck;
+                        var hiddenExtra = area.Seat != view.Self.Seat && area.Zone == ZoneType.ExtraDeck;
                         <section aria-label="@Text["Zone cards"]" class="inspector-section">
                             <h3>@zonePlayer.Name · @ZoneLabel(area.Zone)</h3>
-                            @if (cards.Length == 0) { <p class="muted">@Text["This zone is empty."]</p> }
+                            @if (hiddenExtra && zonePlayer.ExtraDeckCount > 0 && cards.Length == 0)
+                            {
+                                <p class="muted">@Text["Extra Deck ({0})", zonePlayer.ExtraDeckCount]</p>
+                            }
+                            else if (cards.Length == 0) { <p class="muted">@Text["This zone is empty."]</p> }
                             <ul class="zone-list">
                                 @foreach (var card in cards)
                                 {
@@ -181,7 +187,7 @@
                                             {
                                                 <img class="banished-thumb" src="@image" alt="" width="28" height="39" loading="lazy" />
                                             }
-                                            @(card.Details?.Name ?? Text["Hidden card"])
+                                            @(Text.CardText(card.Details?.Name, card.Details?.NamePt) ?? Text["Hidden card"])
                                         </button>
                                     </li>
                                 }
@@ -191,6 +197,10 @@
                                 {
                                     <button class="btn" disabled="@(busy || chosen.Count == 0)" @onclick="() => ViewZone(area, chosen.ToArray())">@Text["View selected"]</button>
                                     <button class="btn" disabled="@(busy || cards.Length == 0)" @onclick="() => ViewZone(area, null)">@Text["View all"]</button>
+                                }
+                                @if (hiddenExtra && cards.Length < zonePlayer.ExtraDeckCount)
+                                {
+                                    <button class="btn" disabled="@busy" @onclick="() => ViewZone(area, null)">@Text["View Extra Deck"]</button>
                                 }
                                 @if (hiddenZone && area.Zone == ZoneType.Deck)
                                 {
@@ -204,9 +214,9 @@
                             </div>
                         </section>
                     }
-                    @if (openZone is { Zone: ZoneType.Banished } && HoverDetail is { } banishedPreview)
+                    @if (openZone is { Zone: ZoneType.Banished or ZoneType.ExtraDeck } && HoverDetail is { } zonePreview)
                     {
-                        <section class="inspector-section" aria-label="@Text["Card preview"]"><DuelCardDetails Card="banishedPreview" /></section>
+                        <section class="inspector-section" aria-label="@Text["Card preview"]"><DuelCardDetails Card="zonePreview" /></section>
                     }
                     @if (SelectedCard is null && openZone is null && SharedDetail is null && HoverDetail is null)
                     {
@@ -216,6 +226,31 @@
             </aside>
 
             <fieldset class="duel-controls board-column" disabled="@(!CanSend)">
+                @if (!view.Finished && Player(view.TurnSeat) is { } turnPlayer)
+                {
+                    var turnNumber = view.TurnNumber;
+                    <div class="actions duel-turn">
+                        <strong role="status">@Text["Turn {0} · {1}", turnNumber, turnPlayer.Name]</strong>
+                        @if (view.TurnSeat == view.Self.Seat)
+                        {
+                            <button type="button" class="btn compact" disabled="@busy"
+                                    @onclick="() => Send(new(DuelAction.EndTurn, TurnNumber: turnNumber))">@Text["End turn"]</button>
+                        }
+                    </div>
+                }
+                @if (attackSource is not null && view.Opponent is { } defender)
+                {
+                    <div class="actions duel-selection">
+                        <strong role="status">@Text["Choose an opponent monster zone"]</strong>
+                        @if (defender.Monsters.All(card => card is not null))
+                        {
+                            <button type="button" class="btn compact" disabled="@busy" id="battle-attack"
+                                    @onclick="() => DeclareAttack(null)">@Text["Direct attack"]</button>
+                        }
+                        <button type="button" class="btn compact quiet" id="battle-cancel-attack"
+                                @onclick="() => attackSource = null">@Text["Cancel attack"]</button>
+                    </div>
+                }
                 <div class="actions duel-selection">
                     <button class="btn compact quiet" type="button" aria-pressed="@(multiple ? "true" : "false")"
                             @onclick="ToggleMultiple">@Text[multiple ? "Cancel group selection" : "Select multiple"]</button>
@@ -241,7 +276,8 @@
                 <div class="board">
                     @if (view.Opponent is { } enemy)
                     {
-                        <DuelParticipant Player="enemy" TargetAllowed="CanTarget" MovementTargets="DragTargets" Busy="busy" OpenZone="ShowZone" VisitZone="VisitZone"
+                        <DuelParticipant Player="enemy" IsTurnPlayer="@(!view.Finished && view.TurnSeat == enemy.Seat)" TargetAllowed="CanTarget" MovementTargets="DragTargets" Busy="busy" OpenZone="ShowZone" VisitZone="VisitZone"
+                                         TargetingAttack="@(attackSource is not null)" Attack="DeclareAttack"
                                          OpenCard="SelectBoardCard" Place="Place" Action="Send" Selected="selected" GroupSource="groupSource" Group="group" />
                     }
                     <div class="center-controls">
@@ -251,8 +287,9 @@
                         </div>
                         <span class="center-results">@Text["Coin: {0} · Dice: {1}", string.IsNullOrEmpty(view.Coin) ? "-" : Text[view.Coin], view.Dice?.ToString() ?? "-"]</span>
                     </div>
-                    <DuelParticipant Player="view.Self" Own="true" TargetAllowed="CanTarget" MovementTargets="DragTargets" Busy="busy" OpenZone="ShowZone" VisitZone="VisitZone"
+                    <DuelParticipant Player="view.Self" Own="true" IsTurnPlayer="@(!view.Finished && view.TurnSeat == view.Self.Seat)" TargetAllowed="CanTarget" MovementTargets="DragTargets" Busy="busy" OpenZone="ShowZone" VisitZone="VisitZone"
                                      OpenCard="SelectBoardCard" Place="Place" Action="Send" Selected="selected" GroupSource="groupSource" Group="group" />
+                    <DuelAttackOverlay Attacks="view.Attacks" />
                 </div>
                 <div class="actions duel-end">
                     @if (confirmEnd)
@@ -280,12 +317,14 @@
                 }
             </aside>
         </div>
+        <DuelChat @key="link" Messages="view.Chat" Self="view.Self.Seat" CanSend="CanSend" Send="SendChat" />
         @if (menuCard is { } menu && FindCard(menu) is { } menuProjection)
         {
             <section class="duel-context" data-duel-menu role="dialog" aria-label="@Text["Card actions"]" tabindex="-1">
-                <h3>@(menuProjection.Details?.Name ?? Text["Hidden card"])</h3>
+                <h3>@(Text.CardText(menuProjection.Details?.Name, menuProjection.Details?.NamePt) ?? Text["Hidden card"])</h3>
                 <button class="btn compact" type="button" @onclick="MenuDetails">@Text["Card details"]</button>
                 <DuelCardActions Zone="menu.Zone" Opponent="@(menu.Seat != view.Self.Seat)" Busy="busy"
+                                 CanAttack="CanAttack(menu)" Attack="() => ChooseAttack(menu)"
                                  ChooseField="MenuMove" Move="MenuMoveTo" Manipulate="MenuAction" />
                 <button class="btn compact quiet" data-context-close @onclick="CloseMenu">@Text["Close"]</button>
             </section>

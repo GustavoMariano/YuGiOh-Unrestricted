@@ -227,6 +227,7 @@ button:disabled, select:disabled, input:disabled { opacity: .58; cursor: not-all
 .deck-composition { position: sticky; inset-block-start: 1rem; max-block-size: calc(100dvh - 2rem); overflow: auto; }
 .deck-composition h2, .catalog-card strong { overflow-wrap: anywhere; }
 .deck-composition > form, .catalog-search, .catalog-heading { margin-block: .75rem; }
+.deck-composition [data-deck-section] + [data-deck-section] { margin-block-start: 1rem; border-block-start: 1px solid var(--border-subtle); padding-block-start: .75rem; }
 .catalog-search { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); align-items: end; gap: .5rem; }
 .catalog-search .actions { grid-column: 1 / -1; }
 [data-close-detail] { white-space: nowrap; flex-shrink: 0; }

@@ -5,6 +5,7 @@ namespace YuGiOh_Unrestricted.Hubs.Runtime;
 
 internal static class DuelCommandRules
 {
+    private const int MaxDuelCards = 2 * (DeckRules.MaxCards + DeckRules.MaxExtraCards);
     public static bool IsValid(DuelCommand command)
     {
         var action = command.Action;
@@ -14,14 +15,17 @@ internal static class DuelCommandRules
 
         var move = action == DuelAction.Move;
         var view = action == DuelAction.View;
+        var attack = action == DuelAction.Attack;
         var fieldPlacement = move && DuelZones.IsField(command.Zone);
         var group = move && command.Selection is not null;
         var requiresReference = !group && (action is DuelAction.SelectDeck or DuelAction.Move or DuelAction.Flip or DuelAction.Position or
-            DuelAction.Reveal or DuelAction.Approve or DuelAction.Decline or DuelAction.Cancel or DuelAction.EndView);
+            DuelAction.Reveal or DuelAction.Approve or DuelAction.Decline or DuelAction.Cancel or DuelAction.EndView or DuelAction.Attack);
         var takesTarget = move || view || action is DuelAction.Draw or DuelAction.Shuffle or DuelAction.Life;
         var takesEnabled = (fieldPlacement && command.Zone != ZoneType.FieldMagic) ||
             action is DuelAction.Flip or DuelAction.Position or DuelAction.Reveal or DuelAction.SetPermission;
-        if ((action == DuelAction.Draw ? command.Quantity is < 1 or > 2 * DeckRules.MaxCards : command.Quantity != 1) ||
+        if (((attack || action == DuelAction.EndTurn) ? command.TurnNumber < 1 : command.TurnNumber != 0) ||
+            (command.AttackTarget is { } target && (!attack || target == Guid.Empty)) ||
+            (action == DuelAction.Draw ? command.Quantity is < 1 or > MaxDuelCards : command.Quantity != 1) ||
             requiresReference != (command.Reference != Guid.Empty) || (!takesTarget && command.Target != 0) ||
             (!takesEnabled && command.Enabled) || (command.Defense && (!move || command.Zone != ZoneType.FieldMonster)) ||
             (!move && !view && command.Zone != ZoneType.Hand) ||
@@ -32,7 +36,7 @@ internal static class DuelCommandRules
 
         if (view && command.Target == 0) return false;
         if (command.Selection is not { } selection) return true;
-        return (view || (group && !fieldPlacement && selection.Length >= 2)) && selection.Length is > 0 and <= 2 * DeckRules.MaxCards &&
+        return (view || (group && !fieldPlacement && selection.Length >= 2)) && selection.Length is > 0 and <= MaxDuelCards &&
             !selection.Contains(Guid.Empty) && selection.Distinct().Count() == selection.Length;
     }
 }

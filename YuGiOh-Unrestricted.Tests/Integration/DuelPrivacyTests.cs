@@ -9,6 +9,41 @@ namespace YuGiOh_Unrestricted.Tests.Integration;
 public class DuelPrivacyTests
 {
     [Fact]
+    public async Task ASelectedHandCardIsVisibleOnlyToTheRequesterUntilTheViewEnds()
+    {
+        await using var duel = new DuelFixture();
+        await duel.Initialize();
+        Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.Draw, Quantity: 3))).Status);
+        var initial = await duel.A.Sync();
+        var hand = initial.Opponent!.Hand;
+        var reference = hand[1].Reference;
+        var view = new DuelCommand(DuelAction.View, Target: initial.Opponent.Seat, Zone: ZoneType.Hand, Selection: [reference]);
+        Assert.Equal(DuelStatus.Pending, (await duel.A.Act(view)).Status);
+        var first = Assert.Single((await duel.B.Sync()).Requests);
+        Assert.Equal(hand, (await duel.A.Sync()).Opponent!.Hand);
+        Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.Decline, Reference: first.Id))).Status);
+        Assert.Equal(hand, (await duel.A.Sync()).Opponent!.Hand);
+        Assert.Equal(DuelStatus.Pending, (await duel.A.Act(view)).Status);
+        var request = Assert.Single((await duel.B.Sync()).Requests, item => item.Status == PermissionStatus.Pending);
+        Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.Approve, Reference: request.Id))).Status);
+        var pushed = await duel.A.WaitForView(snapshot => snapshot.Views.Any());
+        var allowed = Assert.Single(pushed.Views);
+        var card = Assert.Single(pushed.Opponent!.Hand, item => item.Details is not null);
+        Assert.Equal(reference, card.Reference);
+        Assert.Equal(Assert.Single(allowed.Cards!), card.Details);
+        Assert.False(card.FaceDown);
+        Assert.False(card.Published);
+        Assert.Equal(hand.Select(item => item.Reference), pushed.Opponent.Hand.Select(item => item.Reference));
+        Assert.Equal(pushed.Opponent.Hand, (await duel.A.Sync()).Opponent!.Hand);
+        var owner = await duel.B.Sync();
+        Assert.Null(Assert.Single(owner.Views).Cards);
+        Assert.All(owner.Self.Hand, item => Assert.False(item.Published));
+        Assert.Equal(DuelStatus.Applied, (await duel.B.Act(new(DuelAction.EndView, Reference: allowed.Id))).Status);
+        var closed = await duel.A.WaitForView(snapshot => snapshot.Revision > pushed.Revision && snapshot.Views.Length == 0);
+        Assert.Equal(hand, closed.Opponent!.Hand);
+    }
+
+    [Fact]
     public async Task ImportedMetadataIsFrozenAndOnlyDisclosedToAuthorizedPlayers()
     {
         await using var duel = new DuelFixture();
@@ -18,17 +53,21 @@ public class DuelPrivacyTests
         var stop = TestContext.Current.CancellationToken;
         var cards = db.Cards.Where(card => card.Name.StartsWith("Beta-hidden"));
         await cards.ExecuteUpdateAsync(change => change.SetProperty(card => card.Race, "Private race")
-            .SetProperty(card => card.Attribute, "DIVINE").SetProperty(card => card.Attack, -1), stop);
+            .SetProperty(card => card.Attribute, "DIVINE").SetProperty(card => card.Attack, -1)
+            .SetProperty(card => card.NamePt, "Nome privado").SetProperty(card => card.DescriptionPt, "Descrição antiga")
+            .SetProperty(card => card.HasEffect, true), stop);
         foreach (var client in new[] { duel.A, duel.B })
         {
             Assert.Equal(DuelStatus.Applied, (await client.Act(new(DuelAction.SelectDeck, Reference: client.DeckId))).Status);
             Assert.Equal(DuelStatus.Applied, (await client.Act(new(DuelAction.Ready))).Status);
         }
-        await cards.ExecuteUpdateAsync(change => change.SetProperty(card => card.Race, "Catalog edit"), stop);
+        await cards.ExecuteUpdateAsync(change => change.SetProperty(card => card.Race, "Catalog edit")
+            .SetProperty(card => card.DescriptionPt, "Descrição atualizada"), stop);
         var initial = await duel.A.Sync();
         var hidden = await duel.A.PayloadAt(initial.Revision);
         Assert.DoesNotContain("Private race", hidden);
         Assert.DoesNotContain("DIVINE", hidden);
+        Assert.DoesNotContain("Nome privado", hidden);
         Assert.All((await duel.B.Sync()).Self.Deck, card =>
         {
             Assert.Equal("Private race", card.Details?.Race);
@@ -43,6 +82,9 @@ public class DuelPrivacyTests
         Assert.Equal("Private race", detail.Race);
         Assert.Equal("DIVINE", detail.Attribute);
         Assert.Equal(-1, detail.Attack);
+        Assert.True(detail.HasEffect);
+        Assert.Equal("Nome privado", detail.NamePt);
+        Assert.Equal("Descrição antiga", detail.DescriptionPt);
     }
 
     [Fact]

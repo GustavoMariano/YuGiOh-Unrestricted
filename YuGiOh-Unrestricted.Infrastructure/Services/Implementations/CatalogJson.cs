@@ -22,7 +22,8 @@ internal static class CatalogJson
         "Token"
     };
 
-    public static async Task<Batch> ReadAsync(Stream input, CancellationToken cancellationToken)
+    public static async Task<Batch> ReadAsync(Stream input, CancellationToken cancellationToken,
+        bool portuguese = false, bool remote = false, bool textsOnly = false)
     {
         using var buffer = new MemoryStream();
         var block = new byte[64 * 1024];
@@ -40,7 +41,7 @@ internal static class CatalogJson
         {
             _ = Utf8.GetCharCount(bytes.Span);
             using var json = JsonDocument.Parse(bytes);
-            return ReadCards(json.RootElement, cancellationToken);
+            return ReadCards(json.RootElement, cancellationToken, portuguese || textsOnly, remote);
         }
         catch (JsonException) { throw new CatalogInputException(CatalogInputError.Malformed); }
         catch (DecoderFallbackException) { throw new CatalogInputException(CatalogInputError.Malformed); }
@@ -51,11 +52,11 @@ internal static class CatalogJson
         }
     }
 
-    private static Batch ReadCards(JsonElement root, CancellationToken cancellationToken)
+    private static Batch ReadCards(JsonElement root, CancellationToken cancellationToken, bool portuguese, bool remote)
     {
         if (Field(root, "data") is not { ValueKind: JsonValueKind.Array } data)
             throw new CatalogInputException(CatalogInputError.MissingData);
-        if (data.GetArrayLength() == 0) throw new CatalogInputException(CatalogInputError.EmptyData);
+        if (!remote && data.GetArrayLength() == 0) throw new CatalogInputException(CatalogInputError.EmptyData);
 
         var cards = new List<Row>();
         var ids = new HashSet<int>();
@@ -67,7 +68,7 @@ internal static class CatalogJson
         {
             cancellationToken.ThrowIfCancellationRequested();
             position++;
-            var row = ReadCard(element, out var issue, out var id);
+            var row = ReadCard(element, out var issue, out var id, portuguese, remote);
             if (row is null)
             {
                 invalid++;
@@ -79,25 +80,28 @@ internal static class CatalogJson
         return new(cards, position, duplicates, invalid, issues);
     }
 
-    private static Row? ReadCard(JsonElement element, out string issue, out int? id)
+    private static Row? ReadCard(JsonElement element, out string issue, out int? id, bool portuguese, bool remote)
     {
         var externalId = Field(element, "id");
-        var name = Field(element, "name");
         var type = Field(element, "type");
         id = externalId.ValueKind == JsonValueKind.Number && externalId.TryGetInt32(out var value) ? value : null;
         issue = "identity";
-        if (id is not > 0 || name.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(name.GetString()) ||
-            type.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(type.GetString())) return null;
+        if (id is not > 0 || !ReadText(element, "name", out var name) || (!remote && !portuguese && name.Value is null)) return null;
+        if (portuguese)
+        {
+            if (!ReadText(element, "desc", out var translation) || (!remote && name.Value is null && translation.Value is null)) return null;
+            return new(id.Value, name.Value, null, translation.Value, default, default, default, default, default, null, null);
+        }
 
         issue = "type";
-        var externalType = type.GetString()!;
-        ECardType? category = externalType.Trim().ToUpperInvariant() switch
+        var externalType = type.ValueKind == JsonValueKind.String ? type.GetString()?.Trim() : null;
+        ECardType? category = externalType?.ToUpperInvariant() switch
         {
             "SPELL CARD" => ECardType.Spell,
             "TRAP CARD" => ECardType.Trap,
-            _ => MonsterTypes.Contains(externalType.Trim()) ? ECardType.Monster : null
+            _ => externalType is not null && MonsterTypes.Contains(externalType) ? ECardType.Monster : null
         };
-        if (category is null) return null;
+        if (category is null && (!remote || type.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))) return null;
 
         issue = "field";
         if (!ReadText(element, "desc", out var description) || !ReadText(element, "race", out var race) ||
@@ -112,7 +116,12 @@ internal static class CatalogJson
             if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.IsWellFormedOriginalString() &&
                 uri.Scheme is "https" or "http" && uri.Host.Length != 0 && uri.UserInfo.Length == 0) imageUrl = text;
         }
-        return new(id.Value, name.GetString()!, category.Value, description.Value, race, attribute, attack, defense, level, imageUrl);
+        var frame = Field(element, "frameType");
+        var explicitEffect = type.ValueKind == JsonValueKind.String && type.GetString() == "Effect Monster";
+        var hasEffect = explicitEffect || (frame.ValueKind == JsonValueKind.String &&
+            frame.GetString() == "effect");
+        bool? effect = remote && !hasEffect && frame.ValueKind != JsonValueKind.String ? null : hasEffect;
+        return new(id.Value, name.Value, category, description.Value, race, attribute, attack, defense, level, imageUrl, effect);
     }
 
     private static JsonElement Field(JsonElement element, string name)
@@ -153,24 +162,35 @@ internal static class CatalogJson
         public T Or(T previous) => Received ? Value : previous;
     }
 
-    internal sealed record Row(int CardId, string Name, ECardType Type, string? Description, Optional<string?> Race,
-        Optional<string?> Attribute, Optional<int?> Attack, Optional<int?> Defense, Optional<int?> Level, string? ImageUrl)
+    internal sealed record Row(int CardId, string? Name, ECardType? Type, string? Description, Optional<string?> Race,
+        Optional<string?> Attribute, Optional<int?> Attack, Optional<int?> Defense, Optional<int?> Level, string? ImageUrl, bool? HasEffect)
     {
-        public Card Merge(Card? existing)
+        public Card Merge(Card? existing, bool remote = false)
         {
-            var sameCategory = existing?.Type == Type;
-            var monster = Type == ECardType.Monster;
+            var type = Type ?? existing?.Type ?? default;
+            var sameCategory = existing?.Type == type;
+            var monster = type == ECardType.Monster;
             return new Card
             {
-                Id = existing?.Id ?? Guid.NewGuid(), CardId = CardId, Name = Name, Type = Type,
+                Id = existing?.Id ?? Guid.NewGuid(), CardId = CardId, Name = Name ?? existing?.Name ?? "", Type = type,
                 Description = Description ?? existing?.Description ?? "",
+                NamePt = existing?.NamePt, DescriptionPt = existing?.DescriptionPt,
+                HasEffect = monster && (HasEffect ?? existing?.HasEffect ?? false),
                 ImageUrl = ImageUrl ?? existing?.ImageUrl ?? "",
-                Race = Race.Or(sameCategory ? existing?.Race : null),
-                Attribute = monster ? Attribute.Or(sameCategory ? existing?.Attribute : null) : null,
-                Attack = monster ? Attack.Or(sameCategory ? existing?.Attack : null) : null,
-                Defense = monster ? Defense.Or(sameCategory ? existing?.Defense : null) : null,
-                Level = monster ? Level.Or(sameCategory ? existing?.Level : null) : null
+                Race = Value(Race, sameCategory ? existing?.Race : null),
+                Attribute = monster ? Value(Attribute, sameCategory ? existing?.Attribute : null) : null,
+                Attack = monster ? Value(Attack, sameCategory ? existing?.Attack : null) : null,
+                Defense = monster ? Value(Defense, sameCategory ? existing?.Defense : null) : null,
+                Level = monster ? Value(Level, sameCategory ? existing?.Level : null) : null
             };
+
+            T Value<T>(Optional<T> field, T previous) => remote && field.Value is null ? previous : field.Or(previous);
+        }
+
+        public void ApplyPortuguese(Card card, bool onlyMissing)
+        {
+            if (Name is not null && (!onlyMissing || string.IsNullOrWhiteSpace(card.NamePt))) card.NamePt = Name;
+            if (Description is not null && (!onlyMissing || string.IsNullOrWhiteSpace(card.DescriptionPt))) card.DescriptionPt = Description;
         }
     }
 }

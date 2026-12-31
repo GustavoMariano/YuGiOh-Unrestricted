@@ -1,11 +1,12 @@
 @inherits LocalizedComponent
 @using YuGiOh_Unrestricted.Core.Models.Enums
 
-@if (Attack.HasValue || Defense.HasValue || Level.HasValue || !string.IsNullOrWhiteSpace(Race) || !string.IsNullOrWhiteSpace(Attribute))
+@if (Type == ECardType.Monster || Attack.HasValue || Defense.HasValue || Level.HasValue || !string.IsNullOrWhiteSpace(Race) || !string.IsNullOrWhiteSpace(Attribute))
 {
     <dl class="card-attributes">
-        @if (!string.IsNullOrWhiteSpace(Race)) { <div><dt>@Text[Type is ECardType.Spell or ECardType.Trap ? "Subtype" : "Race"]</dt><dd>@Race</dd></div> }
-        @if (!string.IsNullOrWhiteSpace(Attribute)) { <div><dt>@Text["Elemental attribute"]</dt><dd>@Attribute</dd></div> }
+        @if (Type == ECardType.Monster) { <div><dt>@Text["Classification"]</dt><dd>@Text[HasEffect ? "Effect" : "Normal"]</dd></div> }
+        @if (!string.IsNullOrWhiteSpace(Race)) { <div><dt>@Text[Type is ECardType.Spell or ECardType.Trap ? "Subtype" : "Race"]</dt><dd>@Text.CatalogValue(Race)</dd></div> }
+        @if (!string.IsNullOrWhiteSpace(Attribute)) { <div><dt>@Text["Elemental attribute"]</dt><dd>@Text.CatalogValue(Attribute)</dd></div> }
         @if (Attack is { } attack) { <div><dt>@Text["ATK"]</dt><dd>@CombatValue(attack)</dd></div> }
         @if (Defense is { } defense) { <div><dt>@Text["DEF"]</dt><dd>@CombatValue(defense)</dd></div> }
         @if (Level is { } level) { <div><dt>@Text["Level"]</dt><dd>@level</dd></div> }
@@ -19,6 +20,7 @@
     [Parameter] public ECardType? Type { get; set; }
     [Parameter] public string? Race { get; set; }
     [Parameter] public string? Attribute { get; set; }
+    [Parameter] public bool HasEffect { get; set; }
 
     private static string CombatValue(int value) => value == -1 ? "?" : value.ToString();
 }

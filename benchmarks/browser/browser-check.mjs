@@ -6,6 +6,9 @@ import { duelInteractions } from "./duel-interactions-check.mjs";
 import { randomDeckAndBanished } from "./random-deck-banished-check.mjs";
 import { catalogAdministration, selectCatalogFile, importCounts } from "./catalog-admin-check.mjs";
 import { manageDecks } from "./deck-management-check.mjs";
+import { handView } from "./hand-view-check.mjs";
+import { extraDeck } from "./extra-deck-check.mjs";
+import { attacks } from "./attack-check.mjs";
 const [tmp,out]=process.argv.slice(2);
 const base=process.env.YGO_BROWSER_BASE, delay=ms=>new Promise(r=>setTimeout(r,ms));
 const browserInfo=await (await fetch(process.env.YGO_BROWSER_DEBUG+"/json/version")).json();
@@ -118,7 +121,7 @@ async function deck(ui, search = "Synthetic Test Card", description = "Synthetic
   await ui.go("/decks","Create new deck");await ui.click("Create new deck");await ui.includes("No cards in this deck yet.");
   await searchCatalog(ui,search);await ui.includes("Search Results");
   await ui.click("View Details");await ui.includes(description);await ui.click("Close");await ui.includes("Search Results");
-  await ui.click("Add");await ui.includes("× 1");await ui.click("+ copy");await ui.includes("× 2");
+  await ui.click("Add to Main Deck");await ui.includes("× 1");await ui.click("+ copy");await ui.includes("× 2");
   await ui.click("+ copy");await ui.includes("× 3");await ui.click("- remove");await ui.includes("× 2");
   await ui.click("+ copy");await ui.includes("× 3");
 }
@@ -126,6 +129,24 @@ async function searchCatalog(ui, term) {
   await ui.until("document.readyState==='complete' && !!document.querySelector('.catalog-search')","Catalog form loaded");
   await ui.ev("(() => {const form=document.querySelector('.catalog-search');form.elements.q.value="+
     JSON.stringify(term)+";form.requestSubmit();})()");
+}
+if(process.env.YGO_BROWSER_ATTACK==="1"){
+  await check("attacks_two_players",()=>attacks(a,b,login,deck,searchCatalog,count));
+  await finish();
+  process.exit(checks.some(check=>check.result!=="ok") ? 1 : 0);
+}
+if(process.env.YGO_BROWSER_EXTRA==="1"){
+  await check("extra_deck_editor_and_duel",()=>extraDeck(a,b,login,deck,searchCatalog));
+  await finish();
+  process.exit(checks.some(check=>check.result!=="ok") ? 1 : 0);
+}
+if(process.env.YGO_BROWSER_HAND==="1"){
+  await check("private_hand_view_and_sizes",async()=>{
+    const prepare=ui=>deck(ui,"Browser synthetic item 00009","Synthetic large fixture");
+    await handView(a,b,login,prepare);
+  });
+  await finish();
+  process.exit(checks.some(check=>check.result!=="ok") ? 1 : 0);
 }
 if(process.env.YGO_BROWSER_DECKS==="1"){
   await check("deck_deletion_filters_sorting_and_mobile_details",async()=>{
@@ -192,7 +213,7 @@ await check("catalog_volume_and_result_navigation",async()=>{
   await a.go("/decks","Open");await a.click("Open");await a.includes("Add Cards");
   const start=functionalOnly ? null : performance.now();
   await searchCatalog(a,"Browser synthetic item");await a.includes("Search Results");
-  const countResults="[...document.querySelectorAll('form button')].filter(e=>e.textContent.trim()==='Add').length";
+  const countResults="document.querySelectorAll('.catalog-card').length";
   await a.until("document.readyState==='complete'&&"+countResults+"===50","Large catalog rendered");
   const latencyMs=start===null ? undefined : performance.now()-start;
   const measure=()=>a.ev(countResults);

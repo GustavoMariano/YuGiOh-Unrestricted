@@ -11,6 +11,7 @@
         <FormToken />
         <fieldset class="form-stack" disabled="@(!ready)">
             <legend>@Text["Import a JSON file"]</legend>
+            @ChooseLanguage()
             <div class="actions">
                 <label class="btn file-picker">
                     @Text["Choose file"]
@@ -27,6 +28,7 @@
         <FormToken />
         <fieldset class="form-stack" disabled="@(!ready)">
             <legend>@Text["Paste JSON"]</legend>
+            @ChooseLanguage()
             <label for="catalog-text" class="sr-only">@Text["JSON content"]</label>
             <textarea id="catalog-text" rows="8" spellcheck="false"></textarea>
             <div class="actions">
@@ -36,12 +38,25 @@
         </fieldset>
     </form>
 
+    <form method="post" action="/import-cards/refresh" data-catalog-method="refresh">
+        <FormToken />
+        <fieldset class="form-stack" disabled="@(!ready)">
+            <legend>@Text["Update cards"]</legend>
+            <label for="catalog-refresh-mode">@Text["Update mode"]</label>
+            <select id="catalog-refresh-mode" name="mode">
+                <option value="missing">@Text["Missing translations only"]</option>
+                <option value="full">@Text["Full update"]</option>
+            </select>
+            <div class="actions"><button class="btn primary" type="submit">@Text["Update cards"]</button></div>
+        </fieldset>
+    </form>
+
     <div class="notice catalog-result" role="status" aria-live="polite" hidden data-catalog-result>
         <p data-catalog-status></p>
         <dl hidden data-catalog-counts>
             @foreach (var (field, label) in Counts)
             {
-                <div><dt>@Text[label]</dt><dd data-catalog-count="@field"></dd></div>
+                <div><dt data-catalog-label="@field" data-refresh-label="@(field == "total" ? Text["Cards analyzed"] : null)">@Text[label]</dt><dd data-catalog-count="@field"></dd></div>
             }
         </dl>
         <ul data-catalog-issues hidden></ul>
@@ -67,12 +82,16 @@
     private static readonly (string Field, string Label)[] Counts =
     [
         ("total", "Records found"), ("inserted", "Cards inserted"), ("updated", "Cards updated"),
-        ("unchanged", "Cards unchanged"), ("duplicates", "Duplicate records"), ("invalid", "Invalid records")
+        ("unchanged", "Cards unchanged"), ("duplicates", "Duplicate records"), ("invalid", "Invalid records"),
+        ("notFound", "Cards not found"), ("errors", "Errors")
     ];
 
     private static readonly (string Code, string Message)[] Messages =
     [
         ("processing", "Importing cards…"), ("success", "Import complete."),
+        ("refreshing", "Updating cards…"), ("refreshed", "Update complete."),
+        ("records", "Records found"),
+        ("refresh-errors", "Update finished with errors."), ("busy", "A catalog update is already running."),
         ("partial", "Import complete. Invalid records were skipped."),
         ("invalid", "No cards imported. All records were invalid."),
         ("choose", "No file selected."), ("file", "Choose a file with the .json extension."),
@@ -89,4 +108,12 @@
         ("record", "Record {0}"), ("record-id", "Record {0} (ID {1})"),
         ("more", "Additional invalid records: {0}.")
     ];
+
+    private RenderFragment ChooseLanguage() => @<label>
+        @Text["JSON language"]
+        <select name="catalogLanguage">
+            <option value="en">English</option>
+            <option value="pt-BR">Português (Brasil)</option>
+        </select>
+    </label>;
 }

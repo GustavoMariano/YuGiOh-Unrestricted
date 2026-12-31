@@ -107,7 +107,7 @@ internal sealed record DuelPlan(DuelCommand Command, DuelSeat Actor, DuelSeat Af
             cards = cards.Where(c => references.Contains(c.ReferenceFor(false, zone.Type))).ToArray();
             if (cards.Length != selection.Length) return null;
         }
-        else if (zone.Type is not (ZoneType.Deck or ZoneType.Hand)) return null;
+        else if (zone.Type is not (ZoneType.Deck or ZoneType.Hand or ZoneType.ExtraDeck)) return null;
         if (!cards.Any(c => !c.IsPublic(zone.Type))) return null;
         return new(command, actor, target, zone, null, cards, $"view {cards.Length} card(s) in {target.Name}'s {ZoneName(zone.Type)}",
             new(target.Name) { Zone = zone.Type, Count = cards.Length });
@@ -117,6 +117,7 @@ internal sealed record DuelPlan(DuelCommand Command, DuelSeat Actor, DuelSeat Af
     {
         ZoneType.FieldMonster => "monster field", ZoneType.FieldSpellTrap => "spell/trap field", ZoneType.FieldMagic => "field zone",
         ZoneType.Banished => "banished zone",
+        ZoneType.ExtraDeck => "Extra Deck",
         _ => type.ToString().ToLowerInvariant()
     };
 }
@@ -127,15 +128,20 @@ internal sealed class DuelPermission(Guid id, DuelPlan plan)
     public DuelPlan Plan { get; } = plan;
     public PermissionStatus Status { get; set; }
 
-    public PermissionView Project(DuelSeat viewer) => new(Id, Plan.Actor.Number, Plan.Affected.Number, Plan.Command.Action, Plan.Summary, Status)
+    public PermissionView Project(DuelSeat viewer)
     {
-        SummaryText = Plan.SummaryText,
-        Placement = Plan.Command is { Action: DuelAction.Move, Zone: ZoneType.Deck or ZoneType.FieldMonster or ZoneType.FieldSpellTrap or ZoneType.FieldMagic } move
-            ? new(move.Slot, move.Enabled, move.Defense, move.DeckPosition) : null,
-        SelectedCardNames = Status == PermissionStatus.Pending && Plan.Command.Action == DuelAction.Move &&
+        var visible = Status == PermissionStatus.Pending && Plan.Command.Action == DuelAction.Move &&
             Plan.Cards.Length > 1 && Plan.IsCurrent
             ? Plan.Cards.Select(card => viewer.Zones[Plan.Source.Type] == Plan.Source || card.IsPublic(Plan.Source.Type)
-                ? card.Details.Name : null).ToArray()
-            : null
-    };
+                ? card.Details : null).ToArray() : null;
+        return new(Id, Plan.Actor.Number, Plan.Affected.Number, Plan.Command.Action, Plan.Summary, Status)
+        {
+            SummaryText = Plan.SummaryText,
+            Placement = Plan.Command is { Action: DuelAction.Move, Zone: ZoneType.Deck or ZoneType.FieldMonster or ZoneType.FieldSpellTrap or ZoneType.FieldMagic } move
+                ? new(move.Slot, move.Enabled, move.Defense, move.DeckPosition) : null,
+            SelectedCardNames = visible?.Select(card => card?.Name).ToArray(),
+            SelectedCardNamesPt = visible?.Any(card => card?.NamePt is not null) == true
+                ? visible.Select(card => card?.NamePt).ToArray() : null
+        };
+    }
 }

@@ -10,6 +10,45 @@ namespace YuGiOh_Unrestricted.Tests.Unit;
 public class DuelStateTests
 {
     [Fact]
+    public void ChatKeepsTheLatestHundredMessagesWithoutChangingThePublicLog()
+    {
+        var room = new TestDuel();
+        room.Start([1]);
+        var baseline = room.State.Project(room.A);
+        for (var i = 1; i <= 105; i++)
+            Assert.True(room.State.SendChat(room.A, $"Message {i}"));
+        var updated = room.State.ProjectUpdate(room.B);
+        Assert.Equal(Enumerable.Range(6, 100).Select(number => (long)number), updated.Chat.Select(message => message.Number));
+        Assert.Equal(baseline.Log, updated.Log);
+    }
+
+    [Fact]
+    public void AttackMarkersExpireIndependentlyWhileTheLogRemains()
+    {
+        var clock = new AttackClock();
+        var room = new TestDuel(clock: clock);
+        room.Start([2]);
+        var state = room.State.Project(room.A);
+        var actor = state.TurnSeat == room.A.Number ? room.A : room.B;
+        Assert.Equal(DuelStatus.Applied, room.Act(actor, new(DuelAction.Draw)).Status);
+        var card = Assert.Single(room.State.Project(actor).Self.Hand);
+        Assert.Equal(DuelStatus.Applied, room.Act(actor,
+            new(DuelAction.Move, Reference: card.Reference, Zone: ZoneType.FieldMonster)).Status);
+        var attacker = room.State.Project(actor).Self.Monsters[0]!;
+        var command = new DuelCommand(DuelAction.Attack, Reference: attacker.Reference, TurnNumber: state.TurnNumber);
+        Assert.Equal(DuelStatus.Applied, room.Act(actor, command).Status);
+        clock.Advance(4);
+        Assert.Equal(DuelStatus.Applied, room.Act(actor, command).Status);
+        Assert.Equal(2, room.State.Project(room.B).Attacks.Length);
+        clock.Advance(1);
+        Assert.Single(room.State.ProjectUpdate(room.B).Attacks);
+        clock.Advance(4);
+        var expired = room.State.Project(room.A);
+        Assert.Empty(expired.Attacks);
+        Assert.Equal(2, expired.Log.Count(entry => entry.Text?.Id == DuelLogTextId.AttackDeclared));
+    }
+
+    [Fact]
     public void TheHistoryRecoveryRangeHasAFixedLimitAndPreservesAllEvents()
     {
         var room = new TestDuel();
@@ -19,11 +58,11 @@ public class DuelStateTests
         var first = room.State.LogAfter(room.B, 0);
         var second = room.State.LogAfter(room.B, 256);
         var last = room.State.LogAfter(room.B, 512);
-        Assert.Equal(601, update.LogThrough);
+        Assert.Equal(602, update.LogThrough);
         Assert.Equal(24, update.Log.Length);
         Assert.Equal(256, first.Entries.Length);
         Assert.Equal(256, second.Entries.Length);
-        Assert.Equal(89, last.Entries.Length);
+        Assert.Equal(90, last.Entries.Length);
         Assert.Equal(room.State.Project(room.B).Log, first.Entries.Concat(second.Entries).Concat(last.Entries));
     }
 
@@ -473,11 +512,18 @@ public class DuelStateTests
         return deck;
     }
 
+    private sealed class AttackClock : TimeProvider
+    {
+        private DateTimeOffset now = DateTimeOffset.UnixEpoch;
+        public override DateTimeOffset GetUtcNow() => now;
+        public void Advance(int seconds) => now = now.AddSeconds(seconds);
+    }
+
     private sealed class TestDuel
     {
-        public TestDuel(int seed = 1029)
+        public TestDuel(int seed = 1029, TimeProvider? clock = null)
         {
-            State = new DuelState("FA4401", TimeProvider.System, new Random(seed));
+            State = new DuelState("FA4401", clock ?? TimeProvider.System, new Random(seed));
             Assert.True(State.UpdateRoster(new MatchRoster(Guid.NewGuid(), "FA4401",
                 [new(Guid.NewGuid(), "First", 1), new(Guid.NewGuid(), "Second", 2)])));
             A = State.Seats.Single(s => s.Number == 1);

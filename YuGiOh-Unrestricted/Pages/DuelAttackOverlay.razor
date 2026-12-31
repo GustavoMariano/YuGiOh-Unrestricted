@@ -1,0 +1,39 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject TimeProvider Clock
+
+<div class="duel-attack-overlay" aria-hidden="true" @ref="overlay"></div>
+
+@code {
+    [Parameter] public DuelAttack[] Attacks { get; set; } = [];
+    private ElementReference overlay;
+    private Task<IJSObjectReference>? module;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Attacks.Length == 0 && module is null) return;
+        try
+        {
+            var script = await (module ??= JS.InvokeAsync<IJSObjectReference>("import", "./js/duel-attacks.js").AsTask());
+            var now = Clock.GetUtcNow();
+            await script.InvokeVoidAsync("render", overlay, Attacks.Where(attack => attack.ExpiresAt > now).Select(attack => new
+            {
+                attack.AttackerSeat, attack.AttackerSlot, attack.TargetSeat, attack.TargetSlot,
+                Remaining = (attack.ExpiresAt - now).TotalMilliseconds
+            }).ToArray());
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is null) return;
+        try
+        {
+            var script = await module;
+            await script.InvokeVoidAsync("clear", overlay);
+            await script.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

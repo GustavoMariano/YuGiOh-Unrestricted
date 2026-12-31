@@ -38,6 +38,8 @@ public partial class Battle
     private void ApplyBoard(DuelView snapshot)
     {
         view = snapshot with { Log = [] };
+        if (attackSource is { } source && (snapshot.TurnNumber != source.Turn || !CanAttack(source.Card)))
+            attackSource = null;
         if (selected is not null && SelectedCard is null) CloseCard();
         UpdateInteractions();
         if (openZone is { } area && Player(area.Seat) is { } player)
@@ -50,6 +52,7 @@ public partial class Battle
     private string ZoneLabel(ZoneType zone) => Text[zone switch
     {
         ZoneType.Hand => "Hand", ZoneType.Deck => "Deck", ZoneType.Graveyard => "Graveyard",
+        ZoneType.ExtraDeck => "Extra Deck",
         ZoneType.Banished => "Banished cards",
         ZoneType.FieldMonster => "Monsters", ZoneType.FieldSpellTrap => "Spells & traps",
         ZoneType.FieldMagic => "Field", _ => "Zone"
@@ -57,6 +60,7 @@ public partial class Battle
     private static DuelCardView[] Cards(DuelPlayerView player, ZoneType zone) => zone switch
     {
         ZoneType.Hand => player.Hand, ZoneType.Deck => player.Deck, ZoneType.Graveyard => player.Graveyard,
+        ZoneType.ExtraDeck => player.ExtraDeck,
         ZoneType.Banished => player.Banished,
         ZoneType.FieldMonster => player.Monsters.OfType<DuelCardView>().ToArray(),
         ZoneType.FieldSpellTrap => player.Spells.OfType<DuelCardView>().ToArray(),
@@ -80,7 +84,7 @@ public partial class Battle
         OpenPanel(MobilePanel.Inspector);
     }
     private void CloseZone() { openZone = null; chosen.Clear(); sharedDetail = null; hoverCard = null; CloseCard(); }
-    private void CloseCard() { selected = null; placing = false; placementTarget = null; }
+    private void CloseCard() { selected = null; placing = false; placementTarget = null; attackSource = null; }
 
     private void ChooseSlot()
     {

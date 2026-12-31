@@ -31,7 +31,7 @@ public class DatabaseIntegrityTests
         var expected = await ReadAsync(model, domainSchema);
         Assert.Equal(expected.Select(NormalizeSql), (await ReadAsync(db, domainSchema)).Select(NormalizeSql));
         // ALTER TABLE appends columns while EF's create script places them in model order.
-        foreach (var table in new[] { "Cards", "Users" })
+        foreach (var table in new[] { "Cards", "Users", "DeckCards" })
         {
             var columns = $"SELECT name, type, [notnull], dflt_value, pk FROM pragma_table_info('{table}') ORDER BY name";
             Assert.Equal(await ReadAsync(model, columns), await ReadAsync(db, columns));
@@ -53,7 +53,7 @@ public class DatabaseIntegrityTests
         await db.Database.MigrateAsync(Stop);
         Assert.Equal(before, await RowsWithoutSeat(db));
         Assert.Equal(["First|1", "Second|2"], await ReadAsync(db, "SELECT Nickname, Seat FROM MatchPlayers ORDER BY Seat"));
-        Assert.Empty(await ReadAsync(db, "SELECT name FROM pragma_table_info('Cards') WHERE dflt_value IS NOT NULL"));
+        Assert.Equal(["HasEffect|0"], await ReadAsync(db, "SELECT name, dflt_value FROM pragma_table_info('Cards') WHERE dflt_value IS NOT NULL"));
         Assert.Equal(["IsAdmin|0"], await ReadAsync(db, "SELECT name, dflt_value FROM pragma_table_info('Users') WHERE dflt_value IS NOT NULL"));
         await CheckPragmas(db);
 
@@ -130,7 +130,7 @@ public class DatabaseIntegrityTests
 
         await Reject(db, "UPDATE DeckCards SET Count = 0", 275);
         await Reject(db, "UPDATE DeckCards SET Count = 1.5", 275);
-        await Reject(db, "INSERT INTO DeckCards SELECT 'dupe', DeckId, CardId, 1, 0 FROM DeckCards", 2067);
+        await Reject(db, "INSERT INTO DeckCards (Id, DeckId, CardId, Count, Position, IsExtra) SELECT 'dupe', DeckId, CardId, 1, 0, IsExtra FROM DeckCards", 2067);
         await Reject(db, "UPDATE DeckCards SET CardId = 'missing'", 787);
         await Reject(db, "UPDATE Decks SET UserId = 'missing'", 787);
         await Reject(db, "INSERT INTO Cards (Id, Name, Type, Description, ImageUrl) VALUES ('missing-external', 'Synthetic', 0, '', '')", 1299);
@@ -209,7 +209,7 @@ public class DatabaseIntegrityTests
         {
             var columns = await ReadAsync(db, $"""
                 SELECT name FROM pragma_table_info('{table}')
-                WHERE name NOT IN ('Seat', 'RuntimeStatus', 'Race', 'Attribute', 'IsAdmin') ORDER BY name
+                WHERE name NOT IN ('Seat', 'RuntimeStatus', 'Race', 'Attribute', 'IsAdmin', 'NamePt', 'DescriptionPt', 'HasEffect', 'IsExtra') ORDER BY name
                 """);
             rows.Add(table);
             rows.AddRange(await ReadAsync(db, $"SELECT {string.Join(", ", columns.Select(column => $"\"{column}\""))} FROM {table} ORDER BY Id"));
@@ -232,9 +232,11 @@ public class DatabaseIntegrityTests
     {
         var normalized = Regex.Replace(sql, @"\s+", " ");
         if (normalized.StartsWith("Cards|", StringComparison.Ordinal))
-            return Regex.Replace(normalized, ", ?\"(?:Race|Attribute)\" TEXT NULL", "");
+            return Regex.Replace(normalized, ", ?(?:(?:\"(?:Race|Attribute|NamePt|DescriptionPt)\" TEXT NULL)|(?:\"HasEffect\" INTEGER NOT NULL DEFAULT 0))", "");
         if (normalized.StartsWith("Users|", StringComparison.Ordinal))
             return Regex.Replace(normalized, ", ?\"IsAdmin\" INTEGER NOT NULL DEFAULT 0", "");
+        if (normalized.StartsWith("DeckCards|", StringComparison.Ordinal))
+            return Regex.Replace(normalized, ", ?\"IsExtra\" INTEGER NOT NULL DEFAULT 0", "");
         return normalized;
     }
 }

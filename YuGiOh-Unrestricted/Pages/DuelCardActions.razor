@@ -6,6 +6,10 @@
 }
 else
 {
+    @if (CanAttack)
+    {
+        <button type="button" class="btn compact" disabled="@Busy" @onclick="Attack">@Text["Attack"]</button>
+    }
     @if (DuelZones.CanMove(Zone, ZoneType.FieldMonster))
     {
         <button class="btn compact" disabled="@Busy" @onclick="ChooseField">@Text["Place on my field"]</button>
@@ -15,6 +19,10 @@ else
         <button class="btn compact" disabled="@Busy" @onclick="() => Move.InvokeAsync(ZoneType.Hand)">@Text[Zone == ZoneType.Graveyard ? "Take to my hand" : "Move to my hand"]</button>
     }
     <button class="btn compact" disabled="@Busy" @onclick="() => Move.InvokeAsync(ZoneType.Deck)">@Text[DuelZones.TopOnly(Zone) ? "Return to the top of my deck" : "Return to my deck"]</button>
+    @if (Zone != ZoneType.ExtraDeck || Opponent)
+    {
+        <button class="btn compact" disabled="@Busy" @onclick="() => Move.InvokeAsync(ZoneType.ExtraDeck)">@Text["Move to my Extra Deck"]</button>
+    }
     @if (DuelZones.CanMove(Zone, ZoneType.Graveyard))
     {
         <button class="btn compact" disabled="@Busy" @onclick="() => Move.InvokeAsync(ZoneType.Graveyard)">@Text["Send to Graveyard"]</button>
@@ -41,6 +49,8 @@ else
     [Parameter] public ZoneType Zone { get; set; }
     [Parameter] public bool Opponent { get; set; }
     [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool CanAttack { get; set; }
+    [Parameter] public EventCallback Attack { get; set; }
     [Parameter] public EventCallback ChooseField { get; set; }
     [Parameter] public EventCallback<ZoneType> Move { get; set; }
     [Parameter] public EventCallback<DuelAction> Manipulate { get; set; }

@@ -40,6 +40,7 @@ else
             <article class="panel deck-tile" @key="d.Id">
                 <h2>@d.Name</h2>
                 <p class="muted">@Text["{0} / {1} cards", d.CardCount, DeckRules.MaxCards]</p>
+                <p class="muted">@Text["Extra Deck"] · @Text["{0} / {1} cards", d.ExtraCardCount, DeckRules.MaxExtraCards]</p>
                 <div class="actions">
                     <a class="btn" href="@($"/deckbuilder/{d.Id}")" aria-label="@Text["Open {0}", d.Name]">@Text["Open"]</a>
                     @if (DeleteId != d.Id.ToString())

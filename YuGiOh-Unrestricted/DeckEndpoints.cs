@@ -31,7 +31,7 @@ internal static class DeckEndpoints
         {
             var form = await req.ReadFormAsync();
             if (Guid.TryParse(form["cardId"], out var cardId))
-                await decksSvc.AddCopyAsync(SessionIdentity.UserIdFrom(req.HttpContext.User), deckId, cardId);
+                await decksSvc.AddCopyAsync(SessionIdentity.UserIdFrom(req.HttpContext.User), deckId, cardId, form["section"] == "extra");
             return Results.LocalRedirect(DeckEditorUrl.AfterEdit(deckId, req.Query));
         });
 
@@ -39,7 +39,7 @@ internal static class DeckEndpoints
         {
             var form = await req.ReadFormAsync();
             if (Guid.TryParse(form["cardId"], out var cardId))
-                await decksSvc.RemoveCopyAsync(SessionIdentity.UserIdFrom(req.HttpContext.User), deckId, cardId);
+                await decksSvc.RemoveCopyAsync(SessionIdentity.UserIdFrom(req.HttpContext.User), deckId, cardId, form["section"] == "extra");
             return Results.LocalRedirect(DeckEditorUrl.AfterEdit(deckId, req.Query));
         });
 

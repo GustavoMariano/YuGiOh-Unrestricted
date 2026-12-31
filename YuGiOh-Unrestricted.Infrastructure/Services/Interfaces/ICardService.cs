@@ -7,7 +7,7 @@ namespace YuGiOh_Unrestricted.Infrastructure.Services.Interfaces;
 public sealed record CardSearchItem(Guid Id, string Name, string ImageUrl);
 public enum CardSort { Name, NameDescending, Attack, AttackDescending, Defense, DefenseDescending }
 public sealed record CardRange(int Min, int? MaxExclusive);
-public sealed record CardSearchOptions(CardSort Sort, CardRange? Level, CardRange? Attack)
+public sealed record CardSearchOptions(CardSort Sort, CardRange? Level, CardRange? Attack, bool? HasEffect = null, bool Portuguese = false)
 {
     public static IReadOnlyList<CardRange> Levels { get; } = [new(0, 3), new(3, 5), new(5, 8), new(8, null)];
     public static IReadOnlyList<CardRange> Attacks { get; } =
@@ -25,5 +25,6 @@ public interface ICardService
     Task<CardSearchPage> FilterPageAsync(ECardType? type, string? nameLike, CardSearchOptions options, int offset, CancellationToken cancellationToken);
     Task<Card?> GetCardAsync(Guid cardId);
     Task<int> ImportAsync(IReadOnlyCollection<Card> cards);
-    Task<CatalogImportResult> ImportCatalogAsync(Stream json, SessionIdentity actor, CancellationToken cancellationToken);
+    Task<CatalogImportResult> ImportCatalogAsync(Stream json, SessionIdentity actor, CancellationToken cancellationToken, bool portuguese = false);
+    Task<CatalogRefreshResult?> RefreshCatalogAsync(HttpClient api, SessionIdentity actor, bool full, CancellationToken cancellationToken);
 }

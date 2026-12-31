@@ -121,7 +121,7 @@ export async function catalogAdministration(admin, common, directory, origin, re
         "Undefined combat values");
     await admin.shot("detalhe-atributos");
     await admin.click("Close");
-    await admin.click("Add");
+    await admin.click("Add to Main Deck");
     await admin.includes("× 1");
 
     const db = new DatabaseSync(directory+"/browser.sqlite");
@@ -149,7 +149,7 @@ export async function catalogAdministration(admin, common, directory, origin, re
         if (unique.total !== 1007 || unique.uniqueIds !== 1007) throw Error("Synthetic identity totals differ");
         await admin.go(search,"Resultados da busca");
         await admin.click("Ver detalhes");
-        await admin.until("document.querySelector('dialog .card-attributes')?.innerText.includes('Divine-Beast')","Updated mobile details");
+        await admin.until("document.querySelector('dialog .card-attributes')?.innerText.includes('Besta Divina')","Updated mobile details");
         await admin.shot("detalhe-mobile");
 
         if (realPath) {

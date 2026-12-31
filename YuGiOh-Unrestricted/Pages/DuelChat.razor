@@ -1,0 +1,86 @@
+@inherits LocalizedComponent
+@inject IJSRuntime JS
+
+<aside class="duel-chat" aria-label="@Text["Duel chat"]">
+    <button type="button" class="btn compact duel-chat-toggle" aria-expanded="@(open ? "true" : "false")"
+            aria-controls="duel-chat-panel" @onclick="Toggle">
+        @Text["Duel chat"]
+        @if (Unread > 0)
+        {
+            <span class="count" aria-label="@Text["Unread messages: {0}", Unread]">@Unread</span>
+        }
+    </button>
+    <div id="duel-chat-panel" class="duel-chat-panel" hidden="@(!open)">
+        <ol class="duel-chat-messages" aria-label="@Text["Chat messages"]" role="log"
+            data-follow-live="true" @ref="messages">
+            @foreach (var message in Messages)
+            {
+                <li @key="message.Number">
+                    <div class="duel-chat-message-heading">
+                        <strong>@message.Sender</strong>
+                        <time datetime="@message.Time.ToString("O")">@message.Time.ToString("HH:mm") UTC</time>
+                    </div>
+                    <p>@message.Text</p>
+                </li>
+            }
+        </ol>
+        <form class="duel-chat-form" @onsubmit="Submit" @onsubmit:preventDefault>
+            <input type="text" aria-label="@Text["Chat message"]" placeholder="@Text["Type a message"]"
+                   maxlength="@DuelChatMessage.MaxLength" @bind="draft" @bind:event="oninput" />
+            <button type="submit" class="btn compact primary" disabled="@(!CanSend || sending || string.IsNullOrWhiteSpace(draft))">@Text["Send"]</button>
+        </form>
+        @if (failed) { <p class="muted" role="status">@Text["Could not send the message."]</p> }
+    </div>
+</aside>
+
+@code {
+    [Parameter] public DuelChatMessage[] Messages { get; set; } = [];
+    [Parameter] public int Self { get; set; }
+    [Parameter] public bool CanSend { get; set; }
+    [Parameter, EditorRequired] public Func<string, Task<bool>> Send { get; set; } = default!;
+
+    private ElementReference messages;
+    private bool open;
+    private bool sending;
+    private bool failed;
+    private bool wasOpen;
+    private long lastRead;
+    private long renderedThrough;
+    private string draft = "";
+    private long Through => Messages.LastOrDefault()?.Number ?? 0;
+    private int Unread => open ? 0 : Messages.Count(message => message.Number > lastRead && message.Seat != Self);
+
+    protected override void OnParametersSet()
+    {
+        if (open) lastRead = Through;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var scroll = open && (!wasOpen || renderedThrough != Through);
+        wasOpen = open;
+        renderedThrough = Through;
+        if (!scroll) return;
+        try { await JS.InvokeVoidAsync("followDuelLog", messages); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private void Toggle()
+    {
+        open = !open;
+        if (open) lastRead = Through;
+    }
+
+    private async Task Submit()
+    {
+        if (!CanSend || sending || string.IsNullOrWhiteSpace(draft)) return;
+        var message = draft;
+        sending = true;
+        try
+        {
+            failed = !await Send(message);
+            if (!failed && draft == message) draft = "";
+        }
+        finally { sending = false; }
+    }
+}

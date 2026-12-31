@@ -1,6 +1,6 @@
 namespace YuGiOh_Unrestricted.Core.Models;
 
-public enum ZoneType { Hand, Deck, Graveyard, FieldMonster, FieldSpellTrap, FieldMagic, Banished }
+public enum ZoneType { Hand, Deck, Graveyard, FieldMonster, FieldSpellTrap, FieldMagic, Banished, ExtraDeck }
 public enum DeckPosition { Top, Middle, Bottom }
 
 public static class DuelZones
@@ -17,7 +17,7 @@ public static class DuelZones
     public static bool CanMove(ZoneType source, ZoneType destination) => source switch
     {
         ZoneType.Banished => false,
-        ZoneType.FieldMagic => destination is ZoneType.Hand or ZoneType.Deck or ZoneType.Graveyard,
+        ZoneType.FieldMagic => destination is ZoneType.Hand or ZoneType.Deck or ZoneType.Graveyard or ZoneType.ExtraDeck,
         ZoneType.Graveyard => destination is not ZoneType.Graveyard,
         _ => destination is not ZoneType.Banished
     };

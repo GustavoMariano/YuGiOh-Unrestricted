@@ -384,4 +384,95 @@
   <data name="DEF ascending" xml:space="preserve"><value>DEF crescente</value></data>
   <data name="DEF descending" xml:space="preserve"><value>DEF decrescente</value></data>
   <data name="Clear filters" xml:space="preserve"><value>Limpar filtros</value></data>
+  <data name="Classification" xml:space="preserve"><value>Classificação</value></data>
+  <data name="Effect" xml:space="preserve"><value>Efeito</value></data>
+  <data name="Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="Cards not found" xml:space="preserve"><value>Cartas não encontradas</value></data>
+  <data name="Errors" xml:space="preserve"><value>Erros</value></data>
+  <data name="Update cards" xml:space="preserve"><value>Atualizar cartas</value></data>
+  <data name="Update mode" xml:space="preserve"><value>Modo de atualização</value></data>
+  <data name="Missing translations only" xml:space="preserve"><value>Somente traduções ausentes</value></data>
+  <data name="Full update" xml:space="preserve"><value>Atualização completa</value></data>
+  <data name="Updating cards…" xml:space="preserve"><value>Atualizando cartas…</value></data>
+  <data name="Update complete." xml:space="preserve"><value>Atualização concluída.</value></data>
+  <data name="Update finished with errors." xml:space="preserve"><value>Atualização concluída com erros.</value></data>
+  <data name="A catalog update is already running." xml:space="preserve"><value>Já existe uma atualização em andamento.</value></data>
+  <data name="JSON language" xml:space="preserve"><value>Idioma do JSON</value></data>
+  <data name="Catalog.Value.DARK" xml:space="preserve"><value>TREVAS</value></data>
+  <data name="Catalog.Value.LIGHT" xml:space="preserve"><value>LUZ</value></data>
+  <data name="Catalog.Value.EARTH" xml:space="preserve"><value>TERRA</value></data>
+  <data name="Catalog.Value.WATER" xml:space="preserve"><value>ÁGUA</value></data>
+  <data name="Catalog.Value.FIRE" xml:space="preserve"><value>FOGO</value></data>
+  <data name="Catalog.Value.WIND" xml:space="preserve"><value>VENTO</value></data>
+  <data name="Catalog.Value.DIVINE" xml:space="preserve"><value>DIVINO</value></data>
+  <data name="Catalog.Value.AQUA" xml:space="preserve"><value>Aqua</value></data>
+  <data name="Catalog.Value.BEAST" xml:space="preserve"><value>Besta</value></data>
+  <data name="Catalog.Value.BEAST-WARRIOR" xml:space="preserve"><value>Besta-Guerreira</value></data>
+  <data name="Catalog.Value.CYBERSE" xml:space="preserve"><value>Ciberso</value></data>
+  <data name="Catalog.Value.DINOSAUR" xml:space="preserve"><value>Dinossauro</value></data>
+  <data name="Catalog.Value.DIVINE-BEAST" xml:space="preserve"><value>Besta Divina</value></data>
+  <data name="Catalog.Value.DRAGON" xml:space="preserve"><value>Dragão</value></data>
+  <data name="Catalog.Value.FAIRY" xml:space="preserve"><value>Fada</value></data>
+  <data name="Catalog.Value.FIEND" xml:space="preserve"><value>Demônio</value></data>
+  <data name="Catalog.Value.FISH" xml:space="preserve"><value>Peixe</value></data>
+  <data name="Catalog.Value.SEA SERPENT" xml:space="preserve"><value>Serpente Marinha</value></data>
+  <data name="Catalog.Value.ILLUSION" xml:space="preserve"><value>Ilusão</value></data>
+  <data name="Catalog.Value.INSECT" xml:space="preserve"><value>Inseto</value></data>
+  <data name="Catalog.Value.MACHINE" xml:space="preserve"><value>Máquina</value></data>
+  <data name="Catalog.Value.PLANT" xml:space="preserve"><value>Planta</value></data>
+  <data name="Catalog.Value.PSYCHIC" xml:space="preserve"><value>Psíquico</value></data>
+  <data name="Catalog.Value.PYRO" xml:space="preserve"><value>Piro</value></data>
+  <data name="Catalog.Value.REPTILE" xml:space="preserve"><value>Réptil</value></data>
+  <data name="Catalog.Value.ROCK" xml:space="preserve"><value>Rocha</value></data>
+  <data name="Catalog.Value.SPELLCASTER" xml:space="preserve"><value>Mago</value></data>
+  <data name="Catalog.Value.THUNDER" xml:space="preserve"><value>Trovão</value></data>
+  <data name="Catalog.Value.WARRIOR" xml:space="preserve"><value>Guerreiro</value></data>
+  <data name="Catalog.Value.WINGED BEAST" xml:space="preserve"><value>Besta Alada</value></data>
+  <data name="Catalog.Value.WYRM" xml:space="preserve"><value>Wyrm</value></data>
+  <data name="Catalog.Value.ZOMBIE" xml:space="preserve"><value>Zumbi</value></data>
+  <data name="Catalog.Value.CREATOR GOD" xml:space="preserve"><value>Deus Criador</value></data>
+  <data name="Catalog.Value.NORMAL" xml:space="preserve"><value>Normal</value></data>
+  <data name="Catalog.Value.EQUIP" xml:space="preserve"><value>Equipamento</value></data>
+  <data name="Catalog.Value.FIELD" xml:space="preserve"><value>Campo</value></data>
+  <data name="Catalog.Value.QUICK-PLAY" xml:space="preserve"><value>Rápida</value></data>
+  <data name="Catalog.Value.RITUAL" xml:space="preserve"><value>Ritual</value></data>
+  <data name="Catalog.Value.CONTINUOUS" xml:space="preserve"><value>Contínua</value></data>
+  <data name="Catalog.Value.COUNTER" xml:space="preserve"><value>Resposta</value></data>
+  <data name="Cards analyzed" xml:space="preserve"><value>Cartas analisadas</value></data>
+  <data name="Main Deck" xml:space="preserve"><value>Deck Principal</value></data>
+  <data name="Extra Deck" xml:space="preserve"><value>Deck Extra</value></data>
+  <data name="Add to Main Deck" xml:space="preserve"><value>Adicionar ao Deck Principal</value></data>
+  <data name="Add to Extra Deck" xml:space="preserve"><value>Adicionar ao Deck Extra</value></data>
+  <data name="No cards in the Extra Deck yet." xml:space="preserve"><value>O Deck Extra ainda não tem cartas.</value></data>
+  <data name="Extra Deck ({0})" xml:space="preserve"><value>Deck Extra ({0})</value></data>
+  <data name="Extra Deck of {0} ({1})" xml:space="preserve"><value>Deck Extra de {0} ({1})</value></data>
+  <data name="Move to Extra Deck of {0}" xml:space="preserve"><value>Mover para o Deck Extra de {0}</value></data>
+  <data name="Move to my Extra Deck" xml:space="preserve"><value>Mover para meu Deck Extra</value></data>
+  <data name="Move group to Extra Deck" xml:space="preserve"><value>Mover grupo para o Deck Extra</value></data>
+  <data name="View Extra Deck" xml:space="preserve"><value>Ver Deck Extra</value></data>
+  <data name="Duel.Zone.ExtraDeck" xml:space="preserve"><value>deck extra</value></data>
+  <data name="The Extra Deck allows at most 15 cards." xml:space="preserve"><value>O Deck Extra aceita até 15 cartas.</value></data>
+  <data name="Duel.Log.TurnStarted" xml:space="preserve"><value>Iniciou o turno {0}.</value></data>
+  <data name="Turn {0} · {1}" xml:space="preserve"><value>Turno {0} · {1}</value></data>
+  <data name="End turn" xml:space="preserve"><value>Encerrar turno</value></data>
+  <data name="On turn" xml:space="preserve"><value>Na vez</value></data>
+  <data name="You can only end your current turn." xml:space="preserve"><value>Você só pode encerrar seu turno atual.</value></data>
+  <data name="Attack" xml:space="preserve"><value>Atacar</value></data>
+  <data name="Attack M{0}" xml:space="preserve"><value>Atacar M{0}</value></data>
+  <data name="Direct attack" xml:space="preserve"><value>Ataque direto</value></data>
+  <data name="Choose an opponent monster zone" xml:space="preserve"><value>Escolha uma zona de monstros do adversário</value></data>
+  <data name="Direct attack · empty M{0}" xml:space="preserve"><value>Ataque direto · M{0} vazia</value></data>
+  <data name="Cancel attack" xml:space="preserve"><value>Cancelar ataque</value></data>
+  <data name="You can only attack during your current turn." xml:space="preserve"><value>Você só pode atacar no seu turno atual.</value></data>
+  <data name="Choose your own face-up monster in attack position." xml:space="preserve"><value>Escolha um monstro seu virado para cima em posição de ataque.</value></data>
+  <data name="That attack target is unavailable." xml:space="preserve"><value>Esse alvo de ataque está indisponível.</value></data>
+  <data name="Duel.Log.Attack" xml:space="preserve"><value>Declarou um ataque de M{0} contra M{2} de {1}.</value></data>
+  <data name="Duel.Log.DirectAttack" xml:space="preserve"><value>Declarou um ataque direto de M{0} contra {1}.</value></data>
+  <data name="Duel chat" xml:space="preserve"><value>Chat do duelo</value></data>
+  <data name="Unread messages: {0}" xml:space="preserve"><value>Mensagens não lidas: {0}</value></data>
+  <data name="Chat messages" xml:space="preserve"><value>Mensagens do chat</value></data>
+  <data name="Chat message" xml:space="preserve"><value>Mensagem do chat</value></data>
+  <data name="Type a message" xml:space="preserve"><value>Digite uma mensagem</value></data>
+  <data name="Send" xml:space="preserve"><value>Enviar</value></data>
+  <data name="Could not send the message." xml:space="preserve"><value>Não foi possível enviar a mensagem.</value></data>
 </root>

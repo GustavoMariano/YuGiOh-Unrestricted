@@ -24,11 +24,11 @@
 else
 {
     var total = DeckRules.TotalCards(deck);
+    var extraTotal = DeckRules.TotalCards(deck, extra: true);
     <div class="editor-grid" aria-busy="@loading.ToString().ToLowerInvariant()">
         <section class="panel deck-composition" aria-labelledby="composition-title">
             <div class="panel-heading">
                 <h2 id="composition-title">@deck.Name</h2>
-                <span class="count">@Text["{0} / {1} cards", total, DeckRules.MaxCards]</span>
             </div>
             <form class="form-stack" method="post" action="@EditUrl("rename")">
                 <FormToken />
@@ -38,40 +38,8 @@ else
                     <button class="btn" type="submit">@Text["Save Name"]</button>
                 </div>
             </form>
-            @if (deck.Cards.Count == 0)
-            {
-                <p class="empty-state">@Text["No cards in this deck yet."]</p>
-            }
-            else
-            {
-                <ul class="composition-list">
-                    @foreach (var dc in deck.Cards.OrderBy(c => c.Card.Name))
-                    {
-                        <li class="composition-card" @key="dc.Card.Id">
-                            <span class="mini-art">
-                                <img src="@ImageSource(dc.Card.ImageUrl)" alt="" loading="lazy" width="48" height="67" />
-                            </span>
-                            <div class="composition-body">
-                                <a id="@DetailId(dc.Card.Id, true)" href="@DetailUrl(dc.Card.Id)" data-card-detail
-                                   aria-label="@Text["View details for {0}", dc.Card.Name]">@dc.Card.Name</a>
-                                <div class="actions">
-                                    <span class="count">× @dc.Count</span>
-                                    <form method="post" action="@EditUrl("add")" data-deck-scroll="@PageUrl(pageNumber)">
-                                        <FormToken />
-                                        <input type="hidden" name="cardId" value="@dc.Card.Id" />
-                                        <button class="btn compact" type="submit" disabled="@(dc.Count >= DeckRules.MaxCopiesPerCard || total >= DeckRules.MaxCards)">@Text["+ copy"]</button>
-                                    </form>
-                                    <form method="post" action="@EditUrl("remove")" data-deck-scroll="@PageUrl(pageNumber)">
-                                        <FormToken />
-                                        <input type="hidden" name="cardId" value="@dc.Card.Id" />
-                                        <button class="btn compact" type="submit">@Text["- remove"]</button>
-                                    </form>
-                                </div>
-                            </div>
-                        </li>
-                    }
-                </ul>
-            }
+            @Composition(extra: false, total)
+            @Composition(extra: true, extraTotal)
         </section>
 
         <section class="panel catalog-panel" aria-labelledby="catalog-title">
@@ -93,6 +61,14 @@ else
                 </div>
                 @RangeFilter("level", "Level", CardSearchOptions.Levels, searchOptions.Level)
                 @RangeFilter("atk", "ATK", CardSearchOptions.Attacks, searchOptions.Attack)
+                <div class="form-stack">
+                    <label for="catalog-effect">@Text["Classification"]</label>
+                    <select id="catalog-effect" name="effect" data-catalog-range="true" disabled="@(filterTypeText is "Spell" or "Trap")">
+                        <option value="" selected="@(searchOptions.HasEffect is null)">@Text["All"]</option>
+                        <option value="normal" selected="@(searchOptions.HasEffect == false)">@Text["Normal"]</option>
+                        <option value="effect" selected="@(searchOptions.HasEffect == true)">@Text["Effect"]</option>
+                    </select>
+                </div>
                 <div class="form-stack">
                     <label for="catalog-sort">@Text["Sort by"]</label>
                     <select id="catalog-sort" name="sort">
@@ -130,10 +106,13 @@ else
                             <div class="catalog-card-body">
                                 <strong>@c.Name</strong>
                                 <div class="actions">
-                                    <form method="post" action="@EditUrl("add")" data-deck-scroll="@PageUrl(pageNumber)">
+                                    <form class="actions" method="post" action="@EditUrl("add")" data-deck-scroll="@PageUrl(pageNumber)">
                                         <FormToken />
                                         <input type="hidden" name="cardId" value="@c.Id" />
-                                        <button class="btn compact" type="submit" disabled="@(total >= DeckRules.MaxCards)">@Text["Add"]</button>
+                                        <button class="btn compact" type="submit" name="section" value="main"
+                                                disabled="@(total >= DeckRules.MaxCards)">@Text["Add to Main Deck"]</button>
+                                        <button class="btn compact" type="submit" name="section" value="extra"
+                                                disabled="@(extraTotal >= DeckRules.MaxExtraCards)">@Text["Add to Extra Deck"]</button>
                                     </form>
                                     <a id="@DetailId(c.Id, false)" data-card-detail class="btn compact quiet" href="@DetailUrl(c.Id)"
                                        aria-label="@Text["View details for {0}", c.Name]">@Text["View Details"]</a>
@@ -152,18 +131,18 @@ else
     {
         <dialog class="card-dialog" aria-labelledby="card-dialog-title" @ref="dialog" @key="card.Id">
             <div class="dialog-header">
-                <h2 id="card-dialog-title">@card.Name</h2>
+                <h2 id="card-dialog-title">@Text.CardText(card.Name, card.NamePt)</h2>
                 <button class="btn" data-close-detail type="button" autofocus @onclick="CloseDetail">@Text["Close"]</button>
             </div>
             <div class="dialog-body" tabindex="0" aria-label="@Text["Card details"]">
                 @if (!string.IsNullOrWhiteSpace(card.ImageUrl))
                 {
-                    <img src="@card.ImageUrl" alt="@card.Name" width="240" height="336" />
+                    <img src="@card.ImageUrl" alt="@Text.CardText(card.Name, card.NamePt)" width="240" height="336" />
                 }
                 <div class="card-copy">
                     <CardAttributes Attack="card.Attack" Defense="card.Defense" Level="card.Level" Type="card.Type"
-                                    Race="@card.Race" Attribute="@card.Attribute" />
-                    <p>@card.Description</p>
+                                    Race="@card.Race" Attribute="@card.Attribute" HasEffect="card.HasEffect" />
+                    <p>@Text.CardText(card.Description, card.DescriptionPt)</p>
                 </div>
             </div>
         </dialog>
@@ -179,6 +158,7 @@ else
     [SupplyParameterFromQuery(Name = "search")] private string? QuerySearch { get; set; }
     [SupplyParameterFromQuery(Name = "level")] private string? QueryLevel { get; set; }
     [SupplyParameterFromQuery(Name = "atk")] private string? QueryAttack { get; set; }
+    [SupplyParameterFromQuery(Name = "effect")] private string? QueryEffect { get; set; }
     [SupplyParameterFromQuery(Name = "sort")] private string? QuerySort { get; set; }
 
     private static readonly (CardSort Sort, string Label)[] SortChoices =
@@ -216,7 +196,8 @@ else
         var sort = Enum.TryParse<CardSort>(QuerySort, out var choice) && Enum.IsDefined(choice) ? choice : CardSort.Name;
         var options = new CardSearchOptions(sort,
             numeric ? ParseRange(CardSearchOptions.Levels, QueryLevel) : null,
-            numeric ? ParseRange(CardSearchOptions.Attacks, QueryAttack) : null);
+            numeric ? ParseRange(CardSearchOptions.Attacks, QueryAttack) : null,
+            numeric ? QueryEffect switch { "effect" => true, "normal" => false, _ => null } : null, Text.Language == "pt-BR");
         var page = int.TryParse(QueryPage, out var requestedPage) ? Math.Clamp(requestedPage, 1, MaxPage) : 1;
         var detailId = Guid.TryParse(QueryDetail, out var id) ? id : (Guid?)null;
         loading = true;
@@ -247,7 +228,7 @@ else
 
             CardSearchPage? found = null;
             if (QuerySearch == "1" || QueryTerm is not null || QueryType is not null ||
-                QueryLevel is not null || QueryAttack is not null || QuerySort is not null)
+                QueryLevel is not null || QueryAttack is not null || QuerySort is not null || QueryEffect is not null)
             {
                 found = await CardsSvc.FilterPageAsync(type, term, options, (page - 1) * CardSearchPage.Size, cancellationToken);
             }
@@ -294,7 +275,8 @@ else
         try
         {
             if (current is { } id)
-                await JS.InvokeVoidAsync("unrestricted.showDetails", dialog, DetailId(id, false), DetailId(id, true));
+                await JS.InvokeVoidAsync("unrestricted.showDetails", dialog, DetailId(id, false),
+                    DetailId(id, true, deck?.Cards.Any(entry => entry.CardId == id && !entry.IsExtra) != true));
             else if (deck is not null)
                 await JS.InvokeVoidAsync("unrestricted.restoreDetailsFocus");
         }
@@ -320,7 +302,8 @@ else
         DeckEditorUrl.Build(DeckId, searchTerm, filterTypeText,
             page.ToString(System.Globalization.CultureInfo.InvariantCulture), results is not null, details, operation,
             searchOptions.Level?.Min.ToString(), searchOptions.Attack?.Min.ToString(),
-            searchOptions.Sort == CardSort.Name ? null : searchOptions.Sort.ToString());
+            searchOptions.Sort == CardSort.Name ? null : searchOptions.Sort.ToString(),
+            searchOptions.HasEffect switch { true => "effect", false => "normal", _ => null });
 
     private static CardRange? ParseRange(IReadOnlyList<CardRange> ranges, string? value) =>
         int.TryParse(value, out var min) ? ranges.FirstOrDefault(range => range.Min == min) : null;
@@ -338,7 +321,52 @@ else
             </select>
         </div>;
 
-    private static string DetailId(Guid id, bool composition) => $"{(composition ? "deck" : "catalog")}-detail-{id:N}";
+    private RenderFragment Composition(bool extra, long total) => @<section data-deck-section="@(extra ? "extra" : "main")">
+        <div class="panel-heading">
+            <h3>@Text[extra ? "Extra Deck" : "Main Deck"]</h3>
+            <span class="count">@Text["{0} / {1} cards", total, extra ? DeckRules.MaxExtraCards : DeckRules.MaxCards]</span>
+        </div>
+        @if (total == 0)
+        {
+            <p class="empty-state">@Text[extra ? "No cards in the Extra Deck yet." : "No cards in this deck yet."]</p>
+        }
+        else
+        {
+            <ul class="composition-list">
+                @foreach (var entry in deck!.Cards.Where(card => card.IsExtra == extra)
+                    .OrderBy(card => Text.CardText(card.Card.Name, card.Card.NamePt)))
+                {
+                    <li class="composition-card" @key="entry.Id">
+                        <span class="mini-art">
+                            <img src="@ImageSource(entry.Card.ImageUrl)" alt="" loading="lazy" width="48" height="67" />
+                        </span>
+                        <div class="composition-body">
+                            <a id="@DetailId(entry.CardId, true, extra)" href="@DetailUrl(entry.CardId)" data-card-detail
+                               aria-label="@Text["View details for {0}", Text.CardText(entry.Card.Name, entry.Card.NamePt)]">@Text.CardText(entry.Card.Name, entry.Card.NamePt)</a>
+                            <div class="actions">
+                                <span class="count">× @entry.Count</span>
+                                <form method="post" action="@EditUrl("add")" data-deck-scroll="@PageUrl(pageNumber)">
+                                    <FormToken />
+                                    <input type="hidden" name="cardId" value="@entry.CardId" />
+                                    <button class="btn compact" type="submit" name="section" value="@(extra ? "extra" : "main")"
+                                            disabled="@(total >= (extra ? DeckRules.MaxExtraCards : DeckRules.MaxCards) ||
+                                                        (!extra && entry.Count >= DeckRules.MaxCopiesPerCard))">@Text["+ copy"]</button>
+                                </form>
+                                <form method="post" action="@EditUrl("remove")" data-deck-scroll="@PageUrl(pageNumber)">
+                                    <FormToken />
+                                    <input type="hidden" name="cardId" value="@entry.CardId" />
+                                    <button class="btn compact" type="submit" name="section" value="@(extra ? "extra" : "main")">@Text["- remove"]</button>
+                                </form>
+                            </div>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </section>;
+
+    private static string DetailId(Guid id, bool composition, bool extra = false) =>
+        $"{(composition ? extra ? "extra" : "deck" : "catalog")}-detail-{id:N}";
     private static string ImageSource(string? source) => string.IsNullOrWhiteSpace(source) ? "/img/card-back.jpg" : source;
 
     public void Dispose() => request?.Cancel();

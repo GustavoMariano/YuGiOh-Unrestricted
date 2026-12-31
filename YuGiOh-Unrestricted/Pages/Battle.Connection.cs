@@ -321,6 +321,19 @@ public partial class Battle
         }
     }
 
+    private async Task<bool> SendChat(string message)
+    {
+        if (!CanSend || link is not { Hub: { } hub } page) return false;
+        using var timeout = page.StartOperation();
+        try { return await hub.InvokeAsync<bool>("SendChat", message, timeout.Token); }
+        catch (HubException error) when (LinkMessage(error) is { } reason)
+        {
+            if (IsCurrent(page) && ReferenceEquals(page.Hub, hub)) EndLink(page, reason, clearBoard: reason != MatchRuntime.Replaced);
+            return false;
+        }
+        catch (Exception error) when (IsConnectionFailure(error)) { return false; }
+    }
+
     private bool IsCurrent(PageLink page) => !disposed && ReferenceEquals(link, page);
 
     private void ShowWaiting(PageLink page, string message)

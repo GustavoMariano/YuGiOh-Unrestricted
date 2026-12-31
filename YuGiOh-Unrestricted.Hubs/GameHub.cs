@@ -45,6 +45,13 @@ public sealed class GameHub(IMatchRuntime runtime, SessionStore sessions, MatchS
         return await runtime.ExecuteAsync(room, actor.UserId, Context, command);
     }
 
+    public async Task<bool> SendChat(string? message)
+    {
+        var actor = await RequireSessionAsync();
+        var room = await FindRoomAsync(RequireBinding().Code, actor, requireBinding: true);
+        return await runtime.SendChatAsync(room, actor.UserId, Context, message);
+    }
+
     public async Task<DuelLogRange> ReadLog(long after)
     {
         var actor = await RequireSessionAsync();

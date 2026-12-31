@@ -25,7 +25,10 @@
                     @if (request.SelectedCardNames is { } selectedCards)
                     {
                         <ol class="duel-request-cards">
-                            @foreach (var name in selectedCards) { <li>@(name ?? Text["Hidden card"])</li> }
+                            @for (var i = 0; i < selectedCards.Length; i++)
+                            {
+                                <li>@(Text.CardText(selectedCards[i], request.SelectedCardNamesPt?[i]) ?? Text["Hidden card"])</li>
+                            }
                         </ol>
                     }
                     <span class="request-status">@Text[request.Status.ToString()]</span>
@@ -54,7 +57,7 @@
                             {
                                 var index = i;
                                 var card = visible[index];
-                                <li><button class="btn compact quiet" @onclick="() => Inspect.InvokeAsync((shared.Id, index))">@card.Name</button> @card.Description</li>
+                                <li><button class="btn compact quiet" @onclick="() => Inspect.InvokeAsync((shared.Id, index))">@Text.CardText(card.Name, card.NamePt)</button> @Text.CardText(card.Description, card.DescriptionPt)</li>
                             }
                         </ul>
                     }

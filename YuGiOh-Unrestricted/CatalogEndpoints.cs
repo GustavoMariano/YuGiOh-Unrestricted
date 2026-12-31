@@ -11,8 +11,34 @@ namespace YuGiOh_Unrestricted;
 
 internal static class CatalogEndpoints
 {
-    public static void MapCatalogEndpoints(this WebApplication app) =>
+    public static void MapCatalogEndpoints(this WebApplication app)
+    {
         app.MapPost("/import-cards", ImportAsync).RequireAuthorization(CatalogAdminRequirement.Policy);
+        app.MapPost("/import-cards/refresh/{mode}", RefreshAsync).RequireAuthorization(CatalogAdminRequirement.Policy);
+    }
+
+    private static async Task<IResult> RefreshAsync(string mode, HttpContext context, IAntiforgery antiforgery,
+        SessionStore sessions, ICardService cards, IHttpClientFactory clients)
+    {
+        if (mode is not ("missing" or "full")) return Error("format", StatusCodes.Status400BadRequest);
+        // This action uses only an antiforgery header and a fixed route value.
+        if (context.Request.HasFormContentType) return Error("format", StatusCodes.Status415UnsupportedMediaType);
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            var actor = await sessions.ValidateAdminAsync(context.User, context.RequestAborted);
+            if (actor is null) return Results.Forbid();
+            using var client = clients.CreateClient("CatalogApi");
+            var result = await cards.RefreshCatalogAsync(client, actor, mode == "full", context.RequestAborted);
+            return result is null ? Error("busy", StatusCodes.Status409Conflict) : Results.Json(result);
+        }
+        catch (AntiforgeryValidationException) { return Error("token", StatusCodes.Status400BadRequest); }
+        catch (UnauthorizedAccessException) { return Results.Forbid(); }
+        catch (Exception failure) when (failure is SqliteException or DbUpdateException)
+        {
+            return Error("failed", StatusCodes.Status500InternalServerError);
+        }
+    }
 
     private static async Task<IResult> ImportAsync(HttpContext context, IAntiforgery antiforgery, SessionStore sessions,
         ICardService cards, ILoggerFactory loggerFactory)
@@ -32,7 +58,9 @@ internal static class CatalogEndpoints
             await antiforgery.ValidateRequestAsync(context);
             var actor = await sessions.ValidateAdminAsync(context.User, stop);
             if (actor is null) return Results.Forbid();
-            return Results.Json(await cards.ImportCatalogAsync(request.Body, actor, stop));
+            var language = request.Headers["X-Catalog-Language"].ToString();
+            if (language is not ("" or "en" or "pt-BR")) return Error("format", StatusCodes.Status400BadRequest);
+            return Results.Json(await cards.ImportCatalogAsync(request.Body, actor, stop, language == "pt-BR"));
         }
         catch (AntiforgeryValidationException) { return Error("token", StatusCodes.Status400BadRequest); }
         catch (UnauthorizedAccessException) { return Results.Forbid(); }

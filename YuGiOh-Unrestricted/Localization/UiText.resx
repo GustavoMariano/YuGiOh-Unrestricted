@@ -90,4 +90,8 @@
   <data name="Race" xml:space="preserve"><value>Race</value></data>
   <data name="Subtype" xml:space="preserve"><value>Subtype</value></data>
   <data name="Elemental attribute" xml:space="preserve"><value>Elemental attribute</value></data>
+  <data name="Duel.Zone.ExtraDeck" xml:space="preserve"><value>Extra Deck</value></data>
+  <data name="Duel.Log.TurnStarted" xml:space="preserve"><value>Started turn {0}.</value></data>
+  <data name="Duel.Log.Attack" xml:space="preserve"><value>Declared an attack from M{0} against {1}'s M{2}.</value></data>
+  <data name="Duel.Log.DirectAttack" xml:space="preserve"><value>Declared a direct attack from M{0} against {1}.</value></data>
 </root>

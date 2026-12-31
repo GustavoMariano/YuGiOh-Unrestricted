@@ -15,6 +15,7 @@ public interface IMatchRuntime
     Task<DuelView> AttachAsync(MatchRoster room, Guid userId, HubCallerContext connection, long? generation = null);
     Task<DuelView> SyncAsync(MatchRoster room, Guid userId, HubCallerContext connection);
     Task<DuelLogRange> ReadLogAsync(MatchRoster room, Guid userId, HubCallerContext connection, long after);
+    Task<bool> SendChatAsync(MatchRoster room, Guid userId, HubCallerContext connection, string? message);
     Task<DuelResult> ExecuteAsync(MatchRoster room, Guid userId, HubCallerContext connection, DuelCommand command);
     Task DetachAsync(Guid roomId, string connectionId);
     Task LeavePageAsync(Guid roomId, Guid userId, long generation, string connectionId, bool reconnecting);
@@ -135,6 +136,25 @@ public sealed class MatchRuntime(GameConnections delivery, IServiceScopeFactory 
                 : duel.Execute(seat, command, deck);
             if (duel.Revision != revision) Publish(room);
             return result;
+        }
+        finally { duel.Gate.Release(); }
+    }
+
+    public async Task<bool> SendChatAsync(MatchRoster roster, Guid userId, HubCallerContext connection, string? message)
+    {
+        var room = GetJoined(roster);
+        var duel = room.Duel;
+        await duel.Gate.WaitAsync(connection.ConnectionAborted);
+        try
+        {
+            var revision = duel.Revision;
+            var sender = FindSeat(duel, roster, userId);
+            RequireBinding(sender, connection);
+            await RevalidateBoundAsync(room, sender, connection);
+            RequireBinding(sender, connection);
+            var accepted = duel.SendChat(sender, message);
+            if (duel.Revision != revision) Publish(room);
+            return accepted;
         }
         finally { duel.Gate.Release(); }
     }

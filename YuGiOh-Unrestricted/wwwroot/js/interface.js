@@ -88,6 +88,11 @@
         },
         focusBattle(target) {
             const element = document.getElementById("battle-" + target);
+            if (target === "attack") {
+                (document.querySelector("[data-attack-target]:enabled") ?? element ??
+                    document.getElementById("battle-cancel-attack"))?.focus();
+                return;
+            }
             const control = target === "slot"
                 ? document.querySelector(".player-bottom [data-duel-place]:enabled") ?? document.querySelector(".board [data-duel-place]:enabled")
                 : element?.querySelector(".rail-close") ?? element;
